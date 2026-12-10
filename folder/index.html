@@ -191,6 +191,18 @@ details.acc>summary:after{content:"›";margin-left:auto;font-size:1.4rem;color:
 details.acc[open]>summary:after{transform:rotate(90deg)}
 details.acc>.in{padding-bottom:16px}
 .card.pv{opacity:.88}
+.evd{position:absolute;bottom:3px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--ac2)}
+.evd.x{background:var(--bad)}
+.day .dots{position:absolute;bottom:4px;left:0;right:0;display:flex;justify-content:center;gap:2px}
+.dt{display:inline-block;width:5px;height:5px;border-radius:50%}
+.day.wk{box-shadow:inset 0 -3px 0 var(--ac)}
+.day.sel{border-color:var(--ac)}
+.day.cfl{box-shadow:inset 0 0 0 2px var(--bad)}
+.ev{display:flex;gap:10px;align-items:center;padding:10px 12px;margin-bottom:8px;border-radius:12px;background:var(--s2)}
+.ev .et{flex:1;min-width:0}
+.ev .et b{display:block;font-size:.92rem}
+.ev .et span{display:block;font-size:.78rem;color:var(--dim);margin-top:2px}
+.ev .et .evw{color:var(--bad);font-weight:700}
 .pv b{display:block;font:600 .98rem Sora,system-ui,sans-serif}
 .pv span{display:block;font-size:.76rem;color:var(--dim);margin-top:2px;line-height:1.3}
 .row2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
@@ -204,6 +216,7 @@ details.acc>.in{padding-bottom:16px}
   <header><div class="logo">turno</div><div class="hr"><button class="ib pro-b" onclick="openPro()" aria-label="Scopri Pro">PRO</button><button class="ib" onclick="panic(1)" aria-label="Nascondi app">▦</button><button class="ib" id="thBtn" onclick="cycleTheme()" aria-label="Cambia tema">◐</button><button class="ib" onclick="openCfg()" aria-label="Impostazioni">⚙︎</button></div></header>
   <main id="v-home"></main>
   <main id="v-cal" hidden>
+    <div class="seg" style="margin-top:14px"><button type="button" class="on" onclick="calSwitch('t')">🗓 Turni</button><button type="button" onclick="calSwitch('a')">📌 Impegni</button></div>
     <section class="card" style="margin-top:14px">
       <div class="ch"><h2 id="mTitle"></h2><button class="sq" onclick="goToday()">Oggi</button><button class="sq" onclick="shift(-1)" aria-label="Mese precedente">‹</button><button class="sq" onclick="shift(1)" aria-label="Mese successivo">›</button></div>
       <div class="grid" id="dows"></div><div class="grid" id="cal" style="margin-top:5px"></div>
@@ -214,6 +227,7 @@ details.acc>.in{padding-bottom:16px}
   </main>
   <main id="v-x" hidden></main>
   <main id="v-pro" hidden></main>
+  <main id="v-ag" hidden></main>
   <main id="v-stats" hidden><div id="sAll"></div></main>
 </div>
 <nav><button id="n-home" class="on" onclick="go('home')">Conto</button><button id="n-cal" onclick="go('cal')">Calendario</button><button id="n-pro" onclick="go('pro')">Pro</button><button id="n-stats" onclick="go('stats')">Statistiche</button><button id="n-x" onclick="go('x')">Extra</button></nav>
@@ -222,6 +236,7 @@ details.acc>.in{padding-bottom:16px}
   <div class="sh"><h3 id="dTitle"></h3><button class="ib" onclick="closeS('day')" aria-label="Chiudi">✕</button></div>
   <p id="dState" class="sub" style="margin:0 0 14px"></p>
   <p id="dMg" class="sub" style="margin:-8px 0 14px"></p>
+  <div id="dEv"></div>
   <div class="row2">
     <div class="f"><label>Ore (permesso/ROL: ore di assenza · extra: ore lavorate)</label><input type="number" id="dH" step="0.5" min="0" inputmode="decimal"></div>
     <div class="f"><label>Fino al giorno (facoltativo)</label><input type="date" id="dEnd"></div>
@@ -284,6 +299,20 @@ details.acc>.in{padding-bottom:16px}
 <div class="ov" id="ov-pro" onclick="if(event.target===this)closeS('pro')"><div class="sheet">
   <div class="sh"><h3>Turno Pro</h3><button class="ib" onclick="closeS('pro')" aria-label="Chiudi">✕</button></div>
   <div id="proIn"></div>
+</div></div>
+<div class="ov" id="ov-ev" onclick="if(event.target===this)closeS('ev')"><div class="sheet">
+  <div class="sh"><h3 id="evH">Nuovo impegno</h3><button class="ib" onclick="closeS('ev')" aria-label="Chiudi">✕</button></div>
+  <div class="f"><label>Titolo</label><input type="text" id="evT" maxlength="60" placeholder="Es. Visita dal dentista"></div>
+  <div class="f"><label>Categoria</label><div class="chips" id="evK" style="flex-wrap:wrap"></div></div>
+  <div class="row2"><div class="f"><label>Data</label><input type="date" id="evD" onchange="evCheck()"></div><div class="f"><label>Fino al (facoltativo)</label><input type="date" id="evE" onchange="evCheck()"></div></div>
+  <div class="row2"><div class="f"><label>Dalle (facoltativo)</label><input type="time" id="evS" onchange="evCheck()"></div><div class="f"><label>Alle (facoltativo)</label><input type="time" id="evF" onchange="evCheck()"></div></div>
+  <p class="hint" style="margin:-4px 0 10px">Senza orari l'impegno dura tutto il giorno.</p>
+  <div class="f"><label>Si ripete</label><select id="evR" style="width:100%;background:var(--s2);border:1.5px solid var(--line);border-radius:12px;color:var(--tx);padding:11px;font:inherit;font-size:.93rem"><option value="">Mai</option><option value="w">Ogni settimana</option><option value="m">Ogni mese</option><option value="y">Ogni anno</option></select></div>
+  <div class="f"><label>Nota (facoltativa)</label><input type="text" id="evN" maxlength="120" placeholder="Es. portare la tessera sanitaria"></div>
+  <p class="sub" id="evW" style="margin:0 0 10px"></p>
+  <div class="err" id="evErr"></div>
+  <button class="btn" onclick="evSave()">Salva</button>
+  <button class="btn sec" id="evDel" style="margin-top:8px" onclick="evDelete()">Elimina impegno</button>
 </div></div>
 <div id="toast"></div>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -515,7 +544,7 @@ function renderCal() {
     const d = new Date(y, m, n), i = info(d), k = ymd(d);
     const cls = { work: '', off: 'off', fest: 'fest', ferie: 'ferie', perm: 'perm', libero: 'libero', extra: 'extra' }[i.t];
     const tag = { work: (S.ex[k] && S.ex[k].t === 'work' ? '<small>cambio</small>' : S.cfg.mode === 'rot' && rotTok(d) ? `<small>${esc(rotTok(d))}</small>` : '<i></i>'), ferie: '<small>ferie</small>', perm: `<small>${fh(i.ph || 0)}h</small>`, extra: '<small>extra</small>', fest: '<small>festa</small>' }[i.t] || '';
-    html += `<button class="day ${cls} ${k === ymd(today) ? 'today' : ''} ${k === pk ? 'pd' : ''} ${S.notes[k] ? 'nt' : ''} ${mgDay(d) ? 'mg' : ''} ${cfDay(d) ? 'cf' : ''}" onclick="pick('${k}')" aria-label="${n} ${MESI[m]}">${n}${tag}</button>`;
+    html += `<button class="day ${cls} ${k === ymd(today) ? 'today' : ''} ${k === pk ? 'pd' : ''} ${S.notes[k] ? 'nt' : ''} ${mgDay(d) ? 'mg' : ''} ${cfDay(d) ? 'cf' : ''}" onclick="pick('${k}')" aria-label="${n} ${MESI[m]}">${n}${tag}${evMark(d)}</button>`;
   }
   $('cal').innerHTML = html;
   const f = new Date(y, m, 1), l = new Date(y, m, dim), all = span(f, l), cur = today >= f && today <= l, rest = cur ? span(today, l) : null;
@@ -567,11 +596,12 @@ function renderStats0() {
 function takeBridge(k) { S.ex[k] = { t: 'ferie' }; save(); toast('Ferie segnate.'); }
 
 /* ---------- navigazione ---------- */
-function go(t) {
+function go(t) { go0(t); agSync(t); }
+function go0(t) {
   ['home', 'cal', 'stats', 'x', 'pro'].forEach((v) => { $('v-' + v).hidden = v !== t; $('n-' + v).classList.toggle('on', v === t); });
   window.scrollTo(0, 0);
 }
-function render() { [renderHome, renderCal, renderStats, renderX, renderPro].forEach((f) => { try { f(); } catch (e) { console.error(f.name, e); window.lastErr = f.name + ': ' + e.message; } }); if (window.lastErr) { toast('Errore in ' + window.lastErr); window.lastErr = ''; } simBarUpdate(); }
+function render() { [renderHome, renderCal, renderStats, renderX, renderPro, renderAg].forEach((f) => { try { f(); } catch (e) { console.error(f.name, e); window.lastErr = f.name + ': ' + e.message; } }); if (window.lastErr) { toast('Errore in ' + window.lastErr); window.lastErr = ''; } simBarUpdate(); }
 
 /* ---------- sheets ---------- */
 const openS = (n) => $('ov-' + n).classList.add('open');
@@ -584,12 +614,12 @@ function pick(k) {
   const d = parse(k), i = info(d), e = S.ex[k];
   $('dTitle').textContent = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
   $('dState').textContent = { work: `Giorno di lavoro · ${fh(i.h)} ore`, off: 'Giorno libero (di solito non lavori)', fest: holName(d) || 'Festività', ferie: 'Ferie', perm: `Permesso di ${fh(i.ph || 0)} ore · lavori ${fh(i.h)} ore`, libero: 'Giorno libero segnato da te', extra: `Lavoro extra · ${fh(i.h)} ore` }[i.t];
-  $('dH').value = e && e.h ? e.h : ''; swPrep(k); dayMg(k); $('dEnd').value = ''; $('dNote').value = S.notes[k] || ''; $('dErr').textContent = '';
+  $('dH').value = e && e.h ? e.h : ''; swPrep(k); dayMg(k); dayEv(k); $('dEnd').value = ''; $('dNote').value = S.notes[k] || ''; $('dErr').textContent = '';
   openS('day');
 }
 function setNote(k, v) { v = v.trim(); if (v) S.notes[k] = v; else delete S.notes[k]; }
 function saveNote() { setNote(sel, $('dNote').value); save(); closeS('day'); toast('Nota salvata.'); }
-function apply(t) {
+function apply(t) { if (t === 'extra' && !evAsk(parse(sel))) return;
   const a = parse(sel), b = $('dEnd').value ? parse($('dEnd').value) : a, single = dd(a, b) === 0;
   const h = parseFloat(String($('dH').value).replace(',', '.'));
   if (b < a) { $('dErr').textContent = 'La data finale è prima di quella iniziale.'; return; }
@@ -1061,7 +1091,7 @@ function swapApply() {
   if (o === k) { err.textContent = 'Scegli un giorno diverso da questo.'; return; }
   const d = parse(k), od = parse(o), out = info(d).w === 1, a = S.ex[k], b = S.ex[o];
   if ((a && a.t === 'ferie') || (b && b.t === 'ferie')) { err.textContent = 'Uno dei due giorni è segnato come ferie: toglilo prima.'; return; }
-  const rot = c.mode === 'rot' && PRO(), pk = $('dSh').value, sh = pk || (rot ? rotCode(out ? d : od) : '');
+  const nw = out ? od : d; if (!evAsk(nw)) return; const rot = c.mode === 'rot' && PRO(), pk = $('dSh').value, sh = pk || (rot ? rotCode(out ? d : od) : '');
   const W = (p) => sh ? { t: 'work', sh, sw: p } : { t: 'work', sw: p }, F = (p) => ({ t: 'libero', sw: p });
   if (out) { S.ex[k] = F(o); S.ex[o] = W(k); } else { S.ex[k] = W(o); S.ex[o] = F(k); }
   if (!S.notes[k]) S.notes[k] = 'Cambio turno';
@@ -1125,7 +1155,8 @@ function exportDead() {
   download(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Turno//IT', 'CALSCALE:GREGORIAN', ...ev, 'END:VCALENDAR'].join('\r\n')], { type: 'text/calendar' }), 'turno-scadenze.ics');
   toast('Aprilo per aggiungere le scadenze al calendario.');
 }
-function quickBar() {
+function quickBar() { return quickBar0() + agHomeCard(); }
+function quickBar0() {
   const t = todayD(), k = calc(); if (kindOf() === 'end' && !k) return '';
   const i = info(t), nx = paydays(t, new Date(t.getFullYear(), t.getMonth() + 3, 1))[0];
   const oggi = i.w ? `lavori ${fh(i.h)} h` : ({ ferie: 'ferie 🌴', fest: 'festa 🎉', libero: 'libero' }[i.t] || 'riposo'), P = [`Oggi: <b>${oggi}</b>`];
@@ -1282,6 +1313,115 @@ function simQuick(kd) {
 function simQuickHtml() {
   const c = S.cfg, B = (k, t) => `<button class="btn sec sm" style="margin:6px 6px 0 0" onclick="simQuick('${k}')">${t}</button>`, k = calc();
   return `<div style="margin-top:10px"><div class="hint" style="margin:0 0 2px">Scorciatoie per provare subito:</div>${B('f5', 'E se prendo 5 giorni di ferie?')}${k && !k.over ? B('e7', 'E se finisco 7 giorni prima?') : ''}${(c.payMode === 'month' ? c.monthly : c.rate) > 0 ? B('p10', 'E se la paga sale del 10%?') : ''}</div>`;
+}
+/* ---------- agenda degli impegni ---------- */
+const EVC = { s: ['🩺', 'Salute', '#F27A7A'], f: ['👪', 'Famiglia', '#8AB4FF'], v: ['🎉', 'Svago', '#5EE0B0'], st: ['📚', 'Studio', '#F2B35E'], c: ['🧾', 'Commissioni', '#B48EF2'], a: ['📌', 'Altro', '#8F99AD'] };
+let calMode = 't', agV = new Date(new Date().getFullYear(), new Date().getMonth(), 1), agSel = ymd(new Date()), evEd = { id: '', k: 'a' };
+const evAll = () => S.cfg.ev || [];
+const hhmm = (m) => p2(Math.floor((m % 1440) / 60)) + ':' + p2(m % 60);
+function evOn(d) {
+  const out = [];
+  evAll().forEach((e) => {
+    const a = parse(e.d), b = parse(e.e || e.d); let hit = false;
+    if (!e.r) hit = d >= a && d <= b;
+    else if (d >= a) { const n = dd(a, d); hit = e.r === 'w' ? n % 7 === 0 : e.r === 'm' ? d.getDate() === a.getDate() : (d.getDate() === a.getDate() && d.getMonth() === a.getMonth()); }
+    if (hit) out.push(e);
+  });
+  return out.sort((x, y) => (x.s ? tmin(x.s) : -1) - (y.s ? tmin(y.s) : -1));
+}
+function evSlot(e) { const multi = e.e && e.e !== e.d && !e.r; if (!e.s || multi) return [0, 1440]; const s = tmin(e.s); let f = e.f ? tmin(e.f) : s + 60; if (f <= s) f = Math.min(1440, s + 60); return [s, f]; }
+function workBusy(d) {
+  const c = S.cfg, out = [];
+  const iv = (x) => { const i = info(x); if (!i.w) return null; const s = c.mode === 'rot' && PRO() ? rotShift(x) : null; let a, b; if (s) { a = tmin(s.start); b = tmin(s.end); if (b <= a) b += 1440; } else { a = tmin(c.stT || '09:00'); b = a + Math.round(i.h * 60); } return [a, b]; };
+  const t = iv(d), p = iv(addD(d, -1));
+  if (t) out.push([t[0], Math.min(t[1], 1440), `${hhmm(t[0])}–${hhmm(t[1])}`]);
+  if (p && p[1] > 1440) out.push([0, p[1] - 1440, `${hhmm(p[0])}–${hhmm(p[1])} di ieri`]);
+  return out;
+}
+function evConf(e, d) {
+  const out = [], [es, ef] = evSlot(e), timed = !(es === 0 && ef === 1440);
+  workBusy(d).forEach(([a, b, lb]) => { if (es < b && ef > a) out.push(timed ? `Si sovrappone al tuo turno (${lb})` : `Quel giorno lavori (${lb})`); });
+  if (timed) evOn(d).forEach((o) => { if (o === e || (e.id && o.id === e.id)) return; const [os, oe] = evSlot(o); if (!(os === 0 && oe === 1440) && es < oe && ef > os) out.push(`Si sovrappone a «${o.t}»`); });
+  return out;
+}
+function evMark(d) { const L = evOn(d); return L.length ? `<em class="evd${L.some((e) => evConf(e, d).length) ? ' x' : ''}"></em>` : ''; }
+function evAsk(d) {
+  const L = evOn(d); if (!L.length) return true;
+  return confirm(`Quel giorno (${fshort(d)}) hai ${L.length === 1 ? 'un impegno' : L.length + ' impegni'}: ${L.map((e) => e.t + (e.s ? ' alle ' + e.s : '')).join(', ')}.\nVuoi segnare comunque il lavoro?`);
+}
+function dayEv(k) {
+  const el = $('dEv'); if (!el) return; const d = parse(k), L = evOn(d);
+  el.innerHTML = `<div style="margin:0 0 12px">${L.map((e) => { const cf = evConf(e, d); return `<div class="br" style="padding:8px 0"><div><b>${EVC[e.k || 'a'][0]} ${esc(e.t)}</b><span>${e.s ? e.s + (e.f ? '–' + e.f : '') : 'Tutto il giorno'}${cf.length ? ' · <b style="color:var(--bad)">⚠ ' + esc(cf[0]) + '</b>' : ''}</span></div></div>`; }).join('')}<button class="btn sec sm" type="button" onclick="closeS('day'); evOpen('', '${k}')">＋ Aggiungi impegno</button></div>`;
+}
+function calSwitch(m) { calMode = m; $('v-cal').hidden = m === 'a'; $('v-ag').hidden = m !== 'a'; if (m === 'a') renderAg(); window.scrollTo(0, 0); }
+function agSync(t) { const ag = t === 'cal' && calMode === 'a'; $('v-ag').hidden = !ag; if (ag) { $('v-cal').hidden = true; renderAg(); } }
+function agGo(n) { agV = new Date(agV.getFullYear(), agV.getMonth() + n, 1); renderAg(); }
+function agToday() { const t = todayD(); agV = new Date(t.getFullYear(), t.getMonth(), 1); agSel = ymd(t); renderAg(); }
+function agPick(k) { agSel = k; renderAg(); }
+function renderAg() {
+  const el = $('v-ag'); if (!el) return;
+  const y = agV.getFullYear(), m = agV.getMonth(), dim = new Date(y, m + 1, 0).getDate(), pad = (agV.getDay() + 6) % 7, today = ymd(todayD());
+  let cells = '<div class="day blank"></div>'.repeat(pad);
+  for (let n = 1; n <= dim; n++) {
+    const d = new Date(y, m, n), k = ymd(d), L = evOn(d), cf = L.some((e) => evConf(e, d).length), w = info(d).w;
+    const dots = L.slice(0, 3).map((e) => `<b class="dt" style="background:${EVC[e.k || 'a'][2]}"></b>`).join('');
+    cells += `<button class="day ${k === today ? 'today' : ''} ${k === agSel ? 'sel' : ''} ${w ? 'wk' : ''} ${cf ? 'cfl' : ''}" onclick="agPick('${k}')" aria-label="${n} ${MESI[m]}">${n}<span class="dots">${dots}</span></button>`;
+  }
+  const sd = parse(agSel), L = evOn(sd), i = info(sd), bz = workBusy(sd).filter((x) => !/ieri/.test(x[2]));
+  const st = i.w ? `💼 Lavori ${bz.length ? bz[0][2] : fh(i.h) + ' ore'}` : ({ ferie: '🌴 Sei in ferie', fest: '🎉 Festività', libero: '🛋 Giorno libero' }[i.t] || '🛋 Non lavori');
+  const rows = L.map((e) => { const c = EVC[e.k || 'a'], cf = evConf(e, sd); return `<div class="ev" style="border-left:4px solid ${c[2]}"><div class="et"><b>${c[0]} ${esc(e.t)}</b><span>${e.s ? e.s + (e.f ? '–' + e.f : '') : 'Tutto il giorno'}${e.e && e.e !== e.d ? ' · fino al ' + fshort(parse(e.e)) : ''}${e.r ? ' · si ripete ' + { w: 'ogni settimana', m: 'ogni mese', y: 'ogni anno' }[e.r] : ''}</span>${e.n ? `<span>${esc(e.n)}</span>` : ''}${cf.map((x) => `<span class="evw">⚠ ${esc(x)}</span>`).join('')}</div><button class="btn sm sec" onclick="evOpen('${e.id}')" aria-label="Modifica">✎</button></div>`; }).join('');
+  const up = []; for (let q = 0; q < 60 && up.length < 8; q++) { const d = addD(todayD(), q); evOn(d).forEach((e) => up.push({ e, d })); }
+  const ur = up.map(({ e, d }) => { const cf = evConf(e, d).length; return `<div class="tap"><b>${EVC[e.k || 'a'][0]} ${esc(e.t)}</b><span>${dd(todayD(), d) === 0 ? 'oggi' : fshort(d)}${e.s ? ' ' + e.s : ''}${cf ? ' ⚠' : ''}</span></div>`; }).join('');
+  el.innerHTML = `<div class="seg" style="margin-top:14px"><button type="button" onclick="calSwitch('t')">🗓 Turni</button><button type="button" class="on" onclick="calSwitch('a')">📌 Impegni</button></div>
+  <section class="card"><div class="ch"><h2>${MESI[m]} ${y}</h2><button class="sq" onclick="agToday()">Oggi</button><button class="sq" onclick="agGo(-1)" aria-label="Mese precedente">‹</button><button class="sq" onclick="agGo(1)" aria-label="Mese successivo">›</button></div><div class="grid">${['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map((x) => `<div class="dow">${x}</div>`).join('')}</div><div class="grid" style="margin-top:5px">${cells}</div><div class="leg"><span style="--c:var(--ac)">Giorno di lavoro</span><span style="--c:var(--bad)">⚠ Conflitto</span></div></section>
+  <section class="card"><h2 style="font-size:1.05rem">${fdate(sd)}</h2><p class="sub" style="margin:2px 0 10px">${st}</p>${rows || '<p class="sub">Nessun impegno questo giorno.</p>'}<button class="btn" style="margin-top:12px" onclick="evOpen('', '${agSel}')">＋ Nuovo impegno</button></section>
+  <section class="card"><h2>Prossimi impegni</h2>${ur || '<p class="sub">Niente in programma nei prossimi 60 giorni.</p>'}<button class="btn sec" style="margin-top:12px" onclick="evIcs()">Aggiungi al calendario del telefono</button></section>`;
+}
+function agHomeCard() {
+  const t = todayD(), up = []; for (let q = 0; q < 7 && up.length < 4; q++) { const d = addD(t, q); evOn(d).forEach((e) => up.push({ e, d })); }
+  if (!up.length) return '';
+  return `<div class="card" style="margin:12px 0 0"><h3>Prossimi impegni</h3>${up.map(({ e, d }) => `<div class="tap"><b>${EVC[e.k || 'a'][0]} ${esc(e.t)}</b><span>${dd(t, d) === 0 ? 'oggi' : fshort(d)}${e.s ? ' ' + e.s : ''}${evConf(e, d).length ? ' ⚠' : ''}</span></div>`).join('')}<button class="btn sec sm" style="margin-top:10px" onclick="go('cal'); calSwitch('a')">Apri l'agenda</button></div>`;
+}
+function evChips() { $('evK').innerHTML = Object.keys(EVC).map((q) => `<button type="button" class="chip ${evEd.k === q ? 'on' : ''}" style="flex:1 1 30%" onclick="evEd.k='${q}'; evChips()">${EVC[q][0]} ${EVC[q][1]}</button>`).join(''); }
+function evDraft() { return { id: evEd.id, t: $('evT').value.trim(), k: evEd.k, d: $('evD').value, e: $('evE').value, s: $('evS').value, f: $('evF').value, r: $('evR').value, n: $('evN').value.trim() }; }
+function evCheck() {
+  const e = evDraft(), el = $('evW'); if (!e.d) { el.innerHTML = ''; return; }
+  const a = parse(e.d), b = e.e && e.e > e.d ? parse(e.e) : a, L = [];
+  for (let x = new Date(a); x <= b && L.length < 14; x.setDate(x.getDate() + 1)) { const d = new Date(x), c = evConf(e, d); if (c.length) L.push(`${fshort(d)}: ${c[0]}`); }
+  el.innerHTML = L.length ? `<b style="color:var(--bad)">⚠ ${L.slice(0, 3).map(esc).join('<br>⚠ ')}</b>` : '<span style="color:var(--ac2)">✓ Nessun conflitto con i tuoi turni.</span>';
+}
+function evOpen(id, k) {
+  const e = id ? evAll().find((x) => x.id === id) : null; evEd = { id: e ? e.id : '', k: e ? e.k || 'a' : 'a' };
+  $('evH').textContent = e ? 'Modifica impegno' : 'Nuovo impegno'; $('evT').value = e ? e.t : ''; $('evD').value = e ? e.d : (k || agSel);
+  $('evE').value = e && e.e && e.e !== e.d ? e.e : ''; $('evS').value = e ? e.s || '' : ''; $('evF').value = e ? e.f || '' : ''; $('evR').value = e ? e.r || '' : ''; $('evN').value = e ? e.n || '' : '';
+  $('evErr').textContent = ''; $('evDel').hidden = !e; evChips(); evCheck(); openS('ev');
+}
+function evSave() {
+  const e = evDraft(), err = $('evErr');
+  if (!e.t) { err.textContent = 'Scrivi un titolo.'; return; }
+  if (!e.d) { err.textContent = 'Scegli la data.'; return; }
+  if (e.e && e.e < e.d) { err.textContent = 'La data finale è prima di quella iniziale.'; return; }
+  if (e.f && !e.s) { err.textContent = 'Scrivi anche l\'ora di inizio.'; return; }
+  if (e.s && e.f && e.f <= e.s && !(e.e && e.e > e.d)) { err.textContent = 'L\'ora di fine deve essere dopo quella di inizio.'; return; }
+  ['e', 's', 'f', 'r', 'n'].forEach((q) => { if (!e[q] || (q === 'e' && e.e === e.d)) delete e[q]; });
+  e.id = e.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+  S.cfg.ev = evAll().filter((x) => x.id !== e.id).concat(e);
+  const pd = parse(e.d); agSel = e.d; agV = new Date(pd.getFullYear(), pd.getMonth(), 1);
+  const cf = evConf(e, pd); save(); closeS('ev'); toast(cf.length ? '⚠ ' + cf[0] : 'Impegno salvato.');
+}
+function evDelete() { if (!evEd.id || !confirm('Eliminare questo impegno?')) return; S.cfg.ev = evAll().filter((x) => x.id !== evEd.id); save(); closeS('ev'); toast('Impegno eliminato.'); }
+function evIcs() {
+  const L = evAll(); if (!L.length) { toast('Nessun impegno da esportare.'); return; }
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', f = (x) => x.replace(/-/g, ''), tt = (x) => x.replace(':', '') + '00', cl = (x) => String(x).replace(/[,;\r\n]/g, ' '), ev = [];
+  L.forEach((e) => {
+    const b = e.e || e.d, r = { w: 'WEEKLY', m: 'MONTHLY', y: 'YEARLY' }[e.r];
+    ev.push('BEGIN:VEVENT', `UID:turno-ev-${e.id}@turno`, `DTSTAMP:${stamp}`);
+    if (e.s) ev.push(`DTSTART:${f(e.d)}T${tt(e.s)}`, `DTEND:${f(b)}T${tt(e.f || hhmm(tmin(e.s) + 60))}`); else ev.push(`DTSTART;VALUE=DATE:${f(e.d)}`, `DTEND;VALUE=DATE:${f(ymd(addD(parse(b), 1)))}`);
+    if (r) ev.push('RRULE:FREQ=' + r);
+    ev.push(`SUMMARY:${cl(EVC[e.k || 'a'][0] + ' ' + e.t)}`); if (e.n) ev.push('DESCRIPTION:' + cl(e.n)); ev.push('END:VEVENT');
+  });
+  download(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Turno//IT', 'CALSCALE:GREGORIAN', ...ev, 'END:VCALENDAR'].join('\r\n')], { type: 'text/calendar' }), 'turno-impegni.ics');
+  toast('Aprilo per aggiungere gli impegni al calendario del telefono.');
 }
 /* ---------- account e sincronizzazione (Firebase) ---------- */
 const FB = { apiKey: "AIzaSyBf9_RgZ7UGtlqu_ySIsLQQ4qk9ymJr6WI", authDomain: "turno-6b6fb.firebaseapp.com", projectId: "turno-6b6fb", storageBucket: "turno-6b6fb.firebasestorage.app", messagingSenderId: "5394387407", appId: "1:5394387407:web:1f4691b23b193fbdb882ba" };
