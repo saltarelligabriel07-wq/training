@@ -214,6 +214,13 @@ details.acc>.in{padding-bottom:16px}
 .tl .bk span{color:var(--dim);font-size:.66rem}
 .tl .now{position:absolute;left:40px;right:0;border-top:2px solid var(--bad)}
 .agc{display:inline-block;padding:3px 9px;border-radius:99px;font-size:.74rem;font-weight:700;margin:0 6px 6px 0;background:var(--s2);border:1px solid var(--line)}
+.wh{border:0;background:none;padding:4px 0;text-align:center;cursor:pointer;border-radius:10px;min-width:0}
+.wh small{display:block;font-size:.62rem;color:var(--dim)}
+.wh b{display:block;font:600 .9rem Sora,system-ui,sans-serif}
+.wh.sel{background:var(--s2)}
+.wh.today b{color:var(--ac)}
+.wh i{display:block;height:3px;border-radius:2px;margin:2px 6px 0}
+.tl .bk.wb{padding:1px 2px;font-size:.58rem;border-left-width:3px;border-radius:5px}
 .pv b{display:block;font:600 .98rem Sora,system-ui,sans-serif}
 .pv span{display:block;font-size:.76rem;color:var(--dim);margin-top:2px;line-height:1.3}
 .row2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
@@ -302,6 +309,7 @@ details.acc>.in{padding-bottom:16px}
   <div class="sec-t">Aspetto</div>
   <div class="f"><div class="seg"><button type="button" id="th-auto" onclick="setTh('auto')">Automatico</button><button type="button" id="th-dark" onclick="setTh('dark')">Scuro</button><button type="button" id="th-light" onclick="setTh('light')">Chiaro</button></div></div>
   <button class="btn" style="margin-top:6px" onclick="saveCfg()">Salva</button>
+  <button class="btn sec" type="button" onclick="undoDo()" style="margin-top:10px">↩︎ Annulla l'ultima modifica</button>
   <button class="btn sec" id="instBtn" onclick="instApp()" style="margin-top:10px">Installa come app</button><div class="opts" style="margin-top:10px"><button class="btn sec" onclick="exp()">Scarica backup</button><button class="btn sec" onclick="document.getElementById('cFile').click()">Ripristina backup</button></div>
   <input type="file" id="cFile" accept="application/json" hidden onchange="imp(this.files[0])">
   <p class="hint">Senza account i dati restano su questo dispositivo. Scarica un backup ogni tanto per non perderli o per spostarli su un altro telefono.</p><p class="hint"><b>Installa:</b> su iPhone usa Condividi → Aggiungi a Home; su Android il pulsante qui sopra o il menu del browser. <b>Privacy:</b> nessun tracciamento; i dati restano nel tuo browser e, se crei un account, vengono salvati anche nel cloud (Firebase, Google) per sincronizzarli; i font si caricano da Google Fonts. <b>Avviso:</b> TFR, NASpI e ogni cifra sono stime indicative, non consulenza.</p>
@@ -319,6 +327,8 @@ details.acc>.in{padding-bottom:16px}
   <div class="row2"><div class="f"><label>Dalle (facoltativo)</label><input type="time" id="evS" onchange="evCheck()"></div><div class="f"><label>Alle (facoltativo)</label><input type="time" id="evF" onchange="evCheck()"></div></div>
   <p class="hint" style="margin:-4px 0 10px">Senza orari l'impegno dura tutto il giorno.</p>
   <div class="f"><label>Si ripete</label><select id="evR" style="width:100%;background:var(--s2);border:1.5px solid var(--line);border-radius:12px;color:var(--tx);padding:11px;font:inherit;font-size:.93rem"><option value="">Mai</option><option value="w">Ogni settimana</option><option value="m">Ogni mese</option><option value="y">Ogni anno</option></select></div>
+  <div class="f"><label>Avvisami (nel file per il calendario del telefono)</label><select id="evA" style="width:100%;background:var(--s2);border:1.5px solid var(--line);border-radius:12px;color:var(--tx);padding:11px;font:inherit;font-size:.93rem"><option value="">Nessun avviso</option><option value="15">15 minuti prima</option><option value="60">1 ora prima</option><option value="1440">1 giorno prima</option></select></div>
+  <div class="f" id="evScW" hidden><label>Questo impegno si ripete: modifica o elimina…</label><select id="evSc" onchange="evScopeChg()" style="width:100%;background:var(--s2);border:1.5px solid var(--line);border-radius:12px;color:var(--tx);padding:11px;font:inherit;font-size:.93rem"><option value="one">Solo questo giorno</option><option value="fut">Questo giorno e i successivi</option><option value="all">Tutta la serie</option></select></div>
   <div class="f"><label>Nota (facoltativa)</label><input type="text" id="evN" maxlength="120" placeholder="Es. portare la tessera sanitaria"></div>
   <p class="sub" id="evW" style="margin:0 0 10px"></p>
   <div class="err" id="evErr"></div>
@@ -354,7 +364,7 @@ function load() {
 }
 let S = load(), bump = 0, sel = null, first = true;
 let view = new Date(); view = new Date(view.getFullYear(), view.getMonth(), 1);
-function save() { if (!window.SIM) try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem('turno_mod', Date.now()); } catch (e) { toast('Impossibile salvare su questo browser.'); } applyTheme(); render(); if (!window.SIM && window.cloudPush) cloudPush(); }
+function save() { undoPush(); if (!window.SIM) try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem('turno_mod', Date.now()); } catch (e) { toast('Impossibile salvare su questo browser.'); } applyTheme(); render(); if (!window.SIM && window.cloudPush) cloudPush(); }
 
 /* ---------- tema ---------- */
 const mq = matchMedia('(prefers-color-scheme: light)');
@@ -612,7 +622,7 @@ function go0(t) {
   ['home', 'cal', 'stats', 'x', 'pro'].forEach((v) => { $('v-' + v).hidden = v !== t; $('n-' + v).classList.toggle('on', v === t); });
   window.scrollTo(0, 0);
 }
-function render() { [renderHome, renderCal, renderStats, renderX, renderPro, renderAg].forEach((f) => { try { f(); } catch (e) { console.error(f.name, e); window.lastErr = f.name + ': ' + e.message; } }); if (window.lastErr) { toast('Errore in ' + window.lastErr); window.lastErr = ''; } simBarUpdate(); }
+function render() { applyEvc(); [renderHome, renderCal, renderStats, renderX, renderPro, renderAg].forEach((f) => { try { f(); } catch (e) { console.error(f.name, e); window.lastErr = f.name + ': ' + e.message; } }); if (window.lastErr) { toast('Errore in ' + window.lastErr); window.lastErr = ''; } simBarUpdate(); }
 
 /* ---------- sheets ---------- */
 const openS = (n) => $('ov-' + n).classList.add('open');
@@ -630,7 +640,7 @@ function pick(k) {
 }
 function setNote(k, v) { v = v.trim(); if (v) S.notes[k] = v; else delete S.notes[k]; }
 function saveNote() { setNote(sel, $('dNote').value); save(); closeS('day'); toast('Nota salvata.'); }
-function apply(t) { if (t === 'extra' && !evAsk(parse(sel))) return;
+function apply(t) { if ((t === 'extra' || (t === 'reset' && S.ex[sel] && (S.ex[sel].t === 'libero' || S.ex[sel].t === 'ferie'))) && !evAsk(parse(sel))) return;
   const a = parse(sel), b = $('dEnd').value ? parse($('dEnd').value) : a, single = dd(a, b) === 0;
   const h = parseFloat(String($('dH').value).replace(',', '.'));
   if (b < a) { $('dErr').textContent = 'La data finale è prima di quella iniziale.'; return; }
@@ -661,7 +671,7 @@ function setPM(m) {
   $('cPayL').textContent = m === 'month' ? 'Stipendio mensile (€)' : "Paga all'ora (€)";
   if (prev !== m) $('cPay').value = (m === 'month' ? c.monthly : c.rate) || '';
 }
-function openCfg() {
+function openCfg() { window.confB = confScan(60).length;
   const c = S.cfg;
   $('cLabel').value = c.label; $('cEnd').value = c.end; $('cStart').value = c.start; $('cHours').value = c.hours;
   $('cOn').value = c.cycleOn; $('cOff').value = c.cycleOff; $('cCy').value = c.cycleStart;
@@ -691,7 +701,7 @@ function saveCfg() {
   c.goalName = $('cGoalN').value.trim(); c.goalAmt = parseFloat($('cGoalA').value) || 0;
   c.ferie = parseInt($('cFerie').value, 10) || 0; c.rolY = parseFloat($('cRol').value) || 0; c.hol = $('cHol').checked; c.theme = tmpTh;
   readPro(); c.patron = $('cPatron').value.trim(); Object.keys(HC).forEach((q) => delete HC[q]); c.hire = $('cHire').value; c.stT = $('cStT').value || '09:00'; c.ral = parseFloat($('cRal').value) || 0; c.resid = parseFloat($('cResid').value) || 0; c.prev = parseInt($('cPrev').value, 10) || 0; c.shake = $('cShake').checked; setupShake(c.shake);
-  first = true; save(); closeS('cfg'); toast('Impostazioni salvate.');
+  first = true; save(); closeS('cfg'); toast('Impostazioni salvate.'); confAfterCfg();
 }
 
 /* ---------- condividi / esporta ---------- */
@@ -1239,7 +1249,7 @@ function simM() {
 function simStart() { window.SIM = JSON.stringify(S); window.simB = simM(); toast('Simulazione avviata: prova ferie, permessi o altro.'); go('cal'); render(); }
 function simStop(keep) {
   if (keep) { if (!confirm('Tenere le modifiche della simulazione e renderle reali?')) return; window.SIM = null; first = true; save(); toast('Modifiche applicate ai dati reali.'); return; }
-  S = JSON.parse(window.SIM); window.SIM = null; first = true; applyTheme(); render(); toast('Simulazione scartata: i dati reali sono intatti.');
+  S = JSON.parse(window.SIM); window.SIM = null; UND.last = JSON.stringify(S); first = true; applyTheme(); render(); toast('Simulazione scartata: i dati reali sono intatti.');
 }
 function simBarUpdate() {
   let e = $('simBar');
@@ -1335,7 +1345,7 @@ function evOn(d) {
   evAll().forEach((e) => {
     const a = parse(e.d), b = parse(e.e || e.d); let hit = false;
     if (!e.r) hit = d >= a && d <= b;
-    else if (d >= a) { const n = dd(a, d); hit = e.r === 'w' ? n % 7 === 0 : e.r === 'm' ? d.getDate() === a.getDate() : (d.getDate() === a.getDate() && d.getMonth() === a.getMonth()); }
+    else if (d >= a && !(e.u && ymd(d) > e.u) && !(e.x && e.x.includes(ymd(d)))) { const n = dd(a, d); hit = e.r === 'w' ? n % 7 === 0 : e.r === 'm' ? d.getDate() === a.getDate() : (d.getDate() === a.getDate() && d.getMonth() === a.getMonth()); }
     if (hit) out.push(e);
   });
   return out.sort((x, y) => (x.s ? tmin(x.s) : -1) - (y.s ? tmin(y.s) : -1));
@@ -1479,6 +1489,157 @@ function renderAg() {
   <section class="card"><h2>Prossimi impegni</h2>${ur || '<p class="sub">Niente in programma nei prossimi 60 giorni.</p>'}<button class="btn sec" style="margin-top:12px" onclick="evIcs()">Aggiungi al calendario del telefono</button></section>`;
   const box = $('agTl'); if (box) box.scrollTop = Math.max(0, (tl.first - 30) * tl.H / 60);
 }
+/* ---------- agenda: settimana, ricerca, colori, avvisi, annulla ---------- */
+const EVC_DEF = JSON.parse(JSON.stringify(EVC));
+let agMode = 'm', agQ = '', agWkFirst = 420;
+function applyEvc() { const o = S.cfg.evc || {}; Object.keys(EVC_DEF).forEach((k) => { const x = o[k] || {}; EVC[k] = [x.i || EVC_DEF[k][0], x.n || EVC_DEF[k][1], x.c || EVC_DEF[k][2]]; }); }
+function evcSet(k, f, v) { v = String(v).trim(); S.cfg.evc = S.cfg.evc || {}; const x = (S.cfg.evc[k] = S.cfg.evc[k] || {}); if (v) x[f] = v; else delete x[f]; save(); }
+function evcReset() { if (!confirm('Ripristinare nomi, icone e colori originali?')) return; S.cfg.evc = {}; save(); }
+/* annulla l'ultima modifica */
+const UND = { st: [], last: JSON.stringify(S), t: null };
+function undoPush() {
+  if (window.SIM) return; const cur = JSON.stringify(S); if (cur === UND.last) return;
+  UND.st.push(UND.last); if (UND.st.length > 20) UND.st.shift(); UND.last = cur; undoShow();
+}
+function undoShow() {
+  let e = $('undoBar');
+  if (!e) { e = document.createElement('div'); e.id = 'undoBar'; e.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--tx);color:var(--bg);padding:6px 6px 6px 16px;border-radius:99px;font-size:.84rem;font-weight:600;display:flex;align-items:center;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-width:calc(100vw - 24px)'; document.body.appendChild(e); }
+  e.innerHTML = 'Modifica salvata <button onclick="undoDo()" style="border:0;border-radius:99px;padding:8px 14px;background:var(--ac);color:var(--on);font:700 .8rem Manrope,system-ui,sans-serif;cursor:pointer">Annulla</button>';
+  e.hidden = false; clearTimeout(UND.t); UND.t = setTimeout(() => { e.hidden = true; }, 6000);
+}
+function undoDo() {
+  if (window.SIM) { toast('Esci prima dalla simulazione.'); return; }
+  if (!UND.st.length) { toast('Non c\'è niente da annullare.'); return; }
+  const prev = UND.st.pop(); S = JSON.parse(prev); UND.last = prev;
+  try { localStorage.setItem(KEY, prev); localStorage.setItem('turno_mod', Date.now()); } catch (e) {}
+  const b = $('undoBar'); if (b) b.hidden = true;
+  first = true; applyTheme(); render(); if (window.cloudPush) cloudPush(); toast('Ultima modifica annullata.');
+}
+/* avvisi sui conflitti */
+function confScan(days) {
+  const t = todayD(), out = [];
+  for (let q = 0; q < days; q++) { const d = addD(t, q); evOn(d).forEach((e) => { const c = evConf(e, d).filter((x) => /turno|lavori/.test(x)); if (c.length) out.push({ d, e, msg: c[0] }); }); }
+  return out;
+}
+function confAfterCfg() {
+  const L = confScan(60), b = window.confB || 0; if (L.length <= b) return;
+  setTimeout(() => { if (confirm(`Con questi orari ${L.length} ${L.length === 1 ? 'impegno finisce' : 'impegni finiscono'} sul tuo turno, per esempio «${L[0].e.t}» (${fshort(L[0].d)}).\nVuoi vedere l'agenda?`)) { go('cal'); calSwitch('a'); } }, 300);
+}
+function agHomeCard() {
+  const t = todayD(), up = []; for (let q = 0; q < 7 && up.length < 4; q++) { const d = addD(t, q); evOn(d).forEach((e) => up.push({ e, d })); }
+  const cf = confScan(30); if (!up.length && !cf.length) return '';
+  return `<div class="card" style="margin:12px 0 0"><h3>Prossimi impegni</h3>${cf.length ? `<div class="sub" style="color:var(--bad);font-weight:700;margin:0 0 6px">⚠ ${cf.length} ${cf.length === 1 ? 'impegno' : 'impegni'} sul tuo turno nei prossimi 30 giorni</div>` : ''}${up.map(({ e, d }) => `<div class="tap"><b>${EVC[e.k || 'a'][0]} ${esc(e.t)}</b><span>${dd(t, d) === 0 ? 'oggi' : fshort(d)}${e.s ? ' ' + e.s : ''}${evConf(e, d).length ? ' ⚠' : ''}</span></div>`).join('')}<button class="btn sec sm" style="margin-top:10px" onclick="go('cal'); calSwitch('a')">Apri l'agenda</button></div>`;
+}
+/* modifica degli impegni ripetuti */
+function evScopeChg() { const b = evAll().find((x) => x.id === evEd.id); if (b) $('evD').value = $('evSc').value === 'all' ? b.d : evEd.occ; evCheck(); }
+function evDraft() { return { id: evEd.id, t: $('evT').value.trim(), k: evEd.k, d: $('evD').value, e: $('evE').value, s: $('evS').value, f: $('evF').value, r: $('evR').value, n: $('evN').value.trim(), a: $('evA').value }; }
+function evOpen(id, k) {
+  const e = id ? evAll().find((x) => x.id === id) : null, rep = !!(e && e.r);
+  evEd = { id: e ? e.id : '', k: e ? e.k || 'a' : 'a', occ: k || agSel };
+  $('evH').textContent = e ? 'Modifica impegno' : 'Nuovo impegno'; $('evT').value = e ? e.t : ''; $('evD').value = e ? (rep ? evEd.occ : e.d) : (k || agSel);
+  $('evE').value = e && e.e && e.e !== e.d ? e.e : ''; $('evS').value = e ? e.s || '' : ''; $('evF').value = e ? e.f || '' : ''; $('evR').value = e ? e.r || '' : ''; $('evN').value = e ? e.n || '' : ''; $('evA').value = e ? e.a || '' : '';
+  $('evScW').hidden = !rep; if (rep) $('evSc').value = 'one';
+  $('evErr').textContent = ''; $('evDel').hidden = !e; evChips(); evCheck(); openS('ev');
+}
+function evSave() {
+  const e = evDraft(), err = $('evErr');
+  if (!e.t) { err.textContent = 'Scrivi un titolo.'; return; }
+  if (!e.d) { err.textContent = 'Scegli la data.'; return; }
+  if (e.e && e.e < e.d) { err.textContent = 'La data finale è prima di quella iniziale.'; return; }
+  if (e.f && !e.s) { err.textContent = 'Scrivi anche l\'ora di inizio.'; return; }
+  if (e.s && e.f && e.f <= e.s && !(e.e && e.e > e.d)) { err.textContent = 'L\'ora di fine deve essere dopo quella di inizio.'; return; }
+  ['e', 's', 'f', 'r', 'n', 'a'].forEach((q) => { if (!e[q] || (q === 'e' && e.e === e.d)) delete e[q]; });
+  const L = evAll(), base = evEd.id ? L.find((x) => x.id === evEd.id) : null, nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  let sc = base && base.r ? $('evSc').value : 'all'; if (sc === 'fut' && evEd.occ <= base.d) sc = 'all';
+  if (base && base.r && sc === 'one') { base.x = (base.x || []).concat(evEd.occ); delete e.r; e.id = nid(); S.cfg.ev = L.concat(e); }
+  else if (base && base.r && sc === 'fut') { base.u = ymd(addD(parse(evEd.occ), -1)); e.id = nid(); S.cfg.ev = L.concat(e); }
+  else { e.id = e.id || nid(); if (base && e.r) { if (base.x) e.x = base.x; if (base.u) e.u = base.u; } S.cfg.ev = L.filter((x) => x.id !== e.id).concat(e); }
+  const pd = parse(e.d); agSel = e.d; agV = new Date(pd.getFullYear(), pd.getMonth(), 1);
+  const cf = evConf(e, pd); save(); closeS('ev'); toast(cf.length ? '⚠ ' + cf[0] : 'Impegno salvato.');
+}
+function evDelete() {
+  const L = evAll(), base = L.find((x) => x.id === evEd.id); if (!base) return;
+  let sc = base.r ? $('evSc').value : 'all';
+  if (!confirm({ one: 'Eliminare solo questo giorno?', fut: 'Eliminare questo giorno e tutti i successivi?', all: 'Eliminare l\'impegno?' }[sc])) return;
+  if (sc === 'fut' && evEd.occ <= base.d) sc = 'all';
+  if (sc === 'one') base.x = (base.x || []).concat(evEd.occ); else if (sc === 'fut') base.u = ymd(addD(parse(evEd.occ), -1)); else S.cfg.ev = L.filter((x) => x.id !== base.id);
+  save(); closeS('ev'); toast('Impegno eliminato.');
+}
+function evIcs() {
+  const L = evAll(); if (!L.length) { toast('Nessun impegno da esportare.'); return; }
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', f = (x) => x.replace(/-/g, ''), tt = (x) => x.replace(':', '') + '00', cl = (x) => String(x).replace(/[,;\r\n]/g, ' '), ev = [];
+  L.forEach((e) => {
+    const b = e.e || e.d, r = { w: 'WEEKLY', m: 'MONTHLY', y: 'YEARLY' }[e.r];
+    ev.push('BEGIN:VEVENT', `UID:turno-ev-${e.id}@turno`, `DTSTAMP:${stamp}`);
+    if (e.s) ev.push(`DTSTART:${f(e.d)}T${tt(e.s)}`, `DTEND:${f(b)}T${tt(e.f || hhmm(tmin(e.s) + 60))}`); else ev.push(`DTSTART;VALUE=DATE:${f(e.d)}`, `DTEND;VALUE=DATE:${f(ymd(addD(parse(b), 1)))}`);
+    if (r) ev.push('RRULE:FREQ=' + r + (e.u ? ';UNTIL=' + f(e.u) + (e.s ? 'T235959' : '') : ''));
+    (e.x || []).forEach((x) => ev.push(e.s ? `EXDATE:${f(x)}T${tt(e.s)}` : `EXDATE;VALUE=DATE:${f(x)}`));
+    ev.push(`SUMMARY:${cl(EVC[e.k || 'a'][0] + ' ' + e.t)}`); if (e.n) ev.push('DESCRIPTION:' + cl(e.n));
+    if (e.a) ev.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${cl(e.t)}`, `TRIGGER:${e.s ? '-PT' + e.a + 'M' : (e.a === '1440' ? '-PT15H' : 'PT9H')}`, 'END:VALARM');
+    ev.push('END:VEVENT');
+  });
+  download(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Turno//IT', 'CALSCALE:GREGORIAN', ...ev, 'END:VCALENDAR'].join('\r\n')], { type: 'text/calendar' }), 'turno-impegni.ics');
+  toast('Aprilo per aggiungere gli impegni (e gli avvisi) al calendario del telefono.');
+}
+/* settimana e ricerca */
+function agMd(m) { agMode = m; renderAg(); }
+function agWk(n) { const d = addD(parse(agSel), 7 * n); agSel = ymd(d); agV = new Date(d.getFullYear(), d.getMonth(), 1); renderAg(); }
+function agJump(k) { const d = parse(k); agSel = k; agV = new Date(d.getFullYear(), d.getMonth(), 1); renderAg(); const e = $('agDay'); if (e) e.scrollIntoView({ behavior: 'smooth' }); }
+function agSearch(v) { agQ = v; const r = $('agRes'); if (r) r.innerHTML = agResHtml(); }
+function agResHtml() {
+  const q = agQ.trim().toLowerCase(); if (!q) return ''; const t = todayD();
+  const L = evAll().filter((e) => (e.t + ' ' + (e.n || '')).toLowerCase().includes(q)).slice(0, 12);
+  if (!L.length) return '<p class="sub" style="margin-top:8px">Nessun impegno trovato.</p>';
+  return '<div style="margin-top:8px">' + L.map((e) => {
+    let d = parse(e.d); if (e.r) { let f = null; for (let z = 0; z < 800 && !f; z++) { const x = addD(t, z); if (evOn(x).some((o) => o.id === e.id)) f = x; } if (f) d = f; }
+    const c = EVC[e.k || 'a']; return `<div class="tap" style="cursor:pointer" onclick="agJump('${ymd(d)}')"><b>${c[0]} ${esc(e.t)}</b><span>${fshort(d)}${e.s ? ' ' + e.s : ''}${e.r ? ' · si ripete' : ''}</span></div>`;
+  }).join('') + '</div>';
+}
+function agBlocks(d) {
+  const bl = [], allday = [];
+  workBusy(d).forEach(([a, b]) => bl.push({ s: a, e: b, lbl: '💼', c: 'var(--ac)' }));
+  evOn(d).forEach((e) => { const [s, f] = evSlot(e), c = EVC[e.k || 'a']; if (s === 0 && f === 1440) allday.push(e); else bl.push({ s, e: f, lbl: c[0] + esc(e.t), c: c[2], id: e.id }); });
+  bl.sort((x, y) => x.s - y.s || x.e - y.e); const cols = []; bl.forEach((b) => { let c = 0; while (cols[c] > b.s) c++; cols[c] = b.e; b.c2 = c; });
+  return { bl, allday, nc: Math.max(1, cols.length) };
+}
+function weekCard() {
+  const sd = parse(agSel), ws = addD(sd, -((sd.getDay() + 6) % 7)), Hw = 24, G = 30, today = ymd(todayD()), nm = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
+  let head = '<div style="display:grid;grid-template-columns:30px repeat(7,1fr);margin-top:8px"><span></span>', body = '', first = 1440;
+  for (let q = 0; q < 24; q++) body += `<div class="hl" style="top:${q * Hw}px">${q % 2 ? '' : p2(q)}</div>`;
+  for (let c = 0; c < 7; c++) {
+    const d = addD(ws, c), k = ymd(d), B = agBlocks(d);
+    head += `<button class="wh ${k === today ? 'today' : ''} ${k === agSel ? 'sel' : ''}" onclick="agPick('${k}')"><small>${nm[c]}</small><b>${d.getDate()}</b>${B.allday.length ? `<i style="background:${EVC[B.allday[0].k || 'a'][2]}"></i>` : ''}</button>`;
+    body += `<div style="position:absolute;top:0;bottom:0;left:calc(${G}px + (100% - ${G}px) * ${c} / 7);border-left:1px solid var(--line)"></div>`;
+    B.bl.forEach((b) => { first = Math.min(first, b.s); body += `<div class="bk wb" style="--c:${b.c};top:${b.s * Hw / 60}px;height:${Math.max((b.e - b.s) * Hw / 60, 14)}px;left:calc(${G}px + (100% - ${G}px) * (${c} + ${b.c2 / B.nc}) / 7 + 1px);width:calc((100% - ${G}px) / ${7 * B.nc} - 2px)"${b.id ? ` onclick="evOpen('${b.id}','${k}')"` : ''}><b>${b.lbl}</b></div>`; });
+  }
+  agWkFirst = first === 1440 ? 420 : first;
+  return `<section class="card"><div class="ch"><h2 style="font-size:1rem;text-transform:none">${fshort(ws)} – ${fshort(addD(ws, 6))}</h2><button class="sq" onclick="agToday()">Oggi</button><button class="sq" onclick="agWk(-1)" aria-label="Settimana precedente">‹</button><button class="sq" onclick="agWk(1)" aria-label="Settimana successiva">›</button></div>${head}</div><div id="agWk" style="max-height:460px;overflow-y:auto;margin-top:4px"><div class="tl" style="height:${24 * Hw}px">${body}</div></div><div class="leg"><span style="--c:var(--ac)">💼 Lavoro</span><span style="--c:var(--bad)">Tocca un giorno per i dettagli</span></div></section>`;
+}
+function monthCard() {
+  const y = agV.getFullYear(), m = agV.getMonth(), dim = new Date(y, m + 1, 0).getDate(), pad = (agV.getDay() + 6) % 7, today = ymd(todayD());
+  let cells = '<div class="day blank"></div>'.repeat(pad);
+  for (let n = 1; n <= dim; n++) { const d = new Date(y, m, n), k = ymd(d), cf = evOn(d).some((e) => evConf(e, d).length); cells += `<button class="day ag ${k === today ? 'today' : ''} ${k === agSel ? 'sel' : ''} ${cf ? 'cfl' : ''}" onclick="agPick('${k}')" aria-label="${n} ${MESI[m]}"><span class="dn">${n}</span>${agStrips(d)}</button>`; }
+  return `<section class="card"><div class="ch"><h2>${MESI[m]} ${y}</h2><button class="sq" onclick="agToday()">Oggi</button><button class="sq" onclick="agGo(-1)" aria-label="Mese precedente">‹</button><button class="sq" onclick="agGo(1)" aria-label="Mese successivo">›</button></div><div class="grid">${['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map((x) => `<div class="dow">${x}</div>`).join('')}</div><div class="grid" style="margin-top:5px">${cells}</div><div class="leg"><span style="--c:var(--ac)">Lavoro</span><span style="--c:var(--bad)">⚠ Conflitto</span></div></section>`;
+}
+function renderAg() {
+  const el = $('v-ag'); if (!el) return;
+  const sd = parse(agSel), L = evOn(sd), i = info(sd), bz = workBusy(sd).filter((x) => !/ieri/.test(x[2])), tl = agTimeline(sd);
+  const st = i.w ? `💼 Lavori ${bz.length ? bz[0][2] : fh(i.h) + ' ore'}` : ({ ferie: '🌴 Sei in ferie', fest: '🎉 Festività', libero: '🛋 Giorno libero' }[i.t] || '🛋 Non lavori');
+  const rows = L.map((e) => { const c = EVC[e.k || 'a'], cf = evConf(e, sd); return `<div class="ev" style="border-left:4px solid ${c[2]}"><div class="et"><b>${c[0]} ${esc(e.t)}</b><span>${e.s ? e.s + (e.f ? '–' + e.f : '') : 'Tutto il giorno'}${e.e && e.e !== e.d ? ' · fino al ' + fshort(parse(e.e)) : ''}${e.r ? ' · si ripete ' + { w: 'ogni settimana', m: 'ogni mese', y: 'ogni anno' }[e.r] : ''}${e.a ? ' · 🔔' : ''}</span>${e.n ? `<span>${esc(e.n)}</span>` : ''}${cf.map((x) => `<span class="evw">⚠ ${esc(x)}</span>`).join('')}</div><button class="btn sm sec" onclick="evOpen('${e.id}')" aria-label="Modifica">✎</button></div>`; }).join('');
+  const up = []; for (let q = 0; q < 60 && up.length < 8; q++) { const d = addD(todayD(), q); evOn(d).forEach((e) => up.push({ e, d })); }
+  const ur = up.map(({ e, d }) => `<div class="tap"><b>${EVC[e.k || 'a'][0]} ${esc(e.t)}</b><span>${dd(todayD(), d) === 0 ? 'oggi' : fshort(d)}${e.s ? ' ' + e.s : ''}${evConf(e, d).length ? ' ⚠' : ''}</span></div>`).join('');
+  const inp = 'background:var(--s2);border:1.5px solid var(--line);border-radius:10px;color:var(--tx);padding:9px;font:inherit';
+  const cat = `<details class="acc" ${OPEN['ag-cat'] ? 'open' : ''} ontoggle="OPEN['ag-cat'] = this.open"><summary><div><b>Categorie e colori</b><span>Cambia nome, icona e colore delle categorie</span></div></summary><div class="in">${Object.keys(EVC).map((k) => `<div class="br" style="gap:8px"><input type="color" value="${EVC[k][2]}" onchange="evcSet('${k}','c',this.value)" style="width:44px;height:38px;border:0;background:none;padding:0"><input type="text" value="${esc(EVC[k][1])}" maxlength="14" onchange="evcSet('${k}','n',this.value)" style="flex:1;min-width:0;${inp}"><input type="text" value="${esc(EVC[k][0])}" maxlength="4" onchange="evcSet('${k}','i',this.value)" style="width:56px;text-align:center;${inp}"></div>`).join('')}<button class="btn sec sm" style="margin-top:10px" onclick="evcReset()">Ripristina i colori originali</button></div></details>`;
+  el.innerHTML = `<div class="seg" style="margin-top:14px"><button type="button" onclick="calSwitch('t')">🗓 Turni</button><button type="button" class="on" onclick="calSwitch('a')">📌 Impegni</button></div>
+  <div class="seg" style="margin-top:8px"><button type="button" class="${agMode === 'm' ? 'on' : ''}" onclick="agMd('m')">Mese</button><button type="button" class="${agMode === 'w' ? 'on' : ''}" onclick="agMd('w')">Settimana</button></div>
+  ${agMode === 'w' ? weekCard() : monthCard()}
+  <section class="card" id="agDay"><h2 style="font-size:1.05rem;text-transform:none">${fdate(sd)}</h2><p class="sub" style="margin:2px 0 8px">${st}</p>${tl.allday.length ? `<div>${tl.allday.map((e) => `<span class="agc" style="border-color:${EVC[e.k || 'a'][2]}">${EVC[e.k || 'a'][0]} ${esc(e.t)} · tutto il giorno</span>`).join('')}</div>` : ''}<p class="sub" style="margin:0 0 8px"><b>${tl.ft}</b></p><div id="agTl" style="max-height:440px;overflow-y:auto">${tl.html}</div><div style="margin-top:12px">${rows || '<p class="sub">Nessun impegno questo giorno.</p>'}</div><button class="btn" style="margin-top:6px" onclick="evOpen('', '${agSel}')">＋ Nuovo impegno</button></section>
+  <section class="card"><h2>Cerca un impegno</h2><div class="f" style="margin:8px 0 0"><input type="text" id="agQ" placeholder="Es. dentista" value="${esc(agQ)}" oninput="agSearch(this.value)"></div><div id="agRes">${agResHtml()}</div></section>
+  <section class="card"><h2>Prossimi impegni</h2>${ur || '<p class="sub">Niente in programma nei prossimi 60 giorni.</p>'}<button class="btn sec" style="margin-top:12px" onclick="evIcs()">Aggiungi al calendario del telefono</button></section>${cat}`;
+  const box = $('agTl'); if (box) box.scrollTop = Math.max(0, (tl.first - 30) * tl.H / 60);
+  const wk = $('agWk'); if (wk) wk.scrollTop = Math.max(0, (agWkFirst - 30) * 24 / 60);
+}
+applyEvc();
 /* ---------- account e sincronizzazione (Firebase) ---------- */
 const FB = { apiKey: "AIzaSyBf9_RgZ7UGtlqu_ySIsLQQ4qk9ymJr6WI", authDomain: "turno-6b6fb.firebaseapp.com", projectId: "turno-6b6fb", storageBucket: "turno-6b6fb.firebasestorage.app", messagingSenderId: "5394387407", appId: "1:5394387407:web:1f4691b23b193fbdb882ba" };
 let cloudUser = null, cloudDb = null, pushT = null, cloudReady = false;
@@ -1502,7 +1663,7 @@ async function cloudSync() { if (window.SIM) return;
     const snap = await cloudDb.collection('users').doc(cloudUser.uid).get(), mod = +localStorage.getItem('turno_mod') || 0;
     if (snap.exists && snap.data().updated > mod) {
       const o = JSON.parse(snap.data().data);
-      if (o && o.cfg) { S = { cfg: { ...D0.cfg, ...o.cfg }, ex: o.ex || {}, notes: o.notes || {}, mood: o.mood || {}, chk: o.chk || {} }; first = true; localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem('turno_mod', snap.data().updated); applyTheme(); render(); toast('Dati sincronizzati.'); }
+      if (o && o.cfg) { S = { cfg: { ...D0.cfg, ...o.cfg }, ex: o.ex || {}, notes: o.notes || {}, mood: o.mood || {}, chk: o.chk || {} }; first = true; localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem('turno_mod', snap.data().updated); applyTheme(); render(); UND.st = []; UND.last = JSON.stringify(S); toast('Dati sincronizzati.'); }
     } else { await cloudPushNow(); toast('Dati salvati nel cloud.'); }
     cloudReady = true;
   } catch (e) { toast('Sincronizzazione non riuscita.'); }
