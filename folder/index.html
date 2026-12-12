@@ -297,6 +297,8 @@ details.acc>.in{padding-bottom:16px}
   <div class="f"><div class="seg"><button type="button" id="pm-hour" onclick="setPM('hour')">All'ora</button><button type="button" id="pm-month" onclick="setPM('month')">Al mese</button></div></div>
   <div class="row2"><div class="f"><label id="cPayL">Paga all'ora (€)</label><input type="number" id="cPay" step="0.01" min="0" inputmode="decimal"></div><div class="f"><label>Giorno di paga (1-31)</label><input type="number" id="cPayday" step="1" min="0" max="31" inputmode="numeric"></div></div>
   <p class="hint" style="margin:-4px 0 10px">31 = ultimo giorno del mese. Vuoto = nessun giorno di paga.</p>
+  <div class="f"><label>Quando ricevi la paga?</label><div class="seg"><button type="button" id="lg-0" onclick="setLag(0)">Nel mese stesso</button><button type="button" id="lg-1" onclick="setLag(1)">Il mese dopo</button></div></div>
+  <p class="hint" style="margin:-4px 0 10px">«Il mese dopo»: lavori a gennaio e ricevi lo stipendio il 15 febbraio. Così conto anche l'ultima paga, che arriva dopo la fine del contratto.</p>
   <label class="chk"><input type="checkbox" id="cPayAdj"> Se cade nel weekend o in una festa, pagano il giorno lavorativo prima</label>
   <div id="proBox"></div>
   <div class="sec-t">Obiettivo, ferie e permessi (facoltativo)</div>
@@ -447,7 +449,9 @@ function payFor(y, m) {
   if (c.payAdj) while (d.getDay() === 0 || d.getDay() === 6 || hol(d)) d.setDate(d.getDate() - 1);
   return d;
 }
-function paydays(a, b) {
+function payLimit() { const c = S.cfg; if (kindOf() !== 'end' || !c.end) return null; const e = parse(c.end), lag = c.payLag || 0; return lag ? payFor(e.getFullYear(), e.getMonth() + lag) : e; }
+function paydays(a, b) { const L = payLimit(); return paydays0(a, L && L < b ? L : b); }
+function paydays0(a, b) {
   const out = [];
   if (!S.cfg.payday) return out;
   const n = Math.ceil(dd(a, b) / 28) + 2;
@@ -463,12 +467,12 @@ function calc() {
 }
 function proj(k) { const p = proj0(k); if (!p) return p; const b = bonus(k.today, k.end); return b > 0 ? { ...p, total: p.total + b, sub: p.sub + bonusTxt(k, b) } : p; }
 function proj0(k) {
-  const c = S.cfg, pays = paydays(k.today, k.end);
+  const c = S.cfg, pays = paydays(k.today, payLimit() || k.end);
   if (c.payMode === 'month' && c.monthly > 0) {
-    if (c.payday) return { total: pays.length * c.monthly, sub: `${pays.length} ${pays.length === 1 ? 'paga' : 'paghe'} da ${eur(c.monthly)}` };
+    if (c.payday) return { total: pays.length * c.monthly, sub: `${pays.length} ${pays.length === 1 ? 'paga' : 'paghe'} da ${eur(c.monthly)}` + payTail(pays, k) };
     return { total: c.monthly * k.cal / 30.44, approx: 1, sub: `Stima su circa ${fh(k.cal / 30.44)} mesi di stipendio` };
   }
-  if (c.payMode !== 'month' && c.rate > 0) return { total: k.r.h * c.rate, sub: `${fh(k.r.h)} ore × ${eur(c.rate)}` };
+  if (c.payMode !== 'month' && c.rate > 0) return { total: k.r.h * c.rate, sub: `${fh(k.r.h)} ore × ${eur(c.rate)}${S.cfg.payLag ? ' (pagate il mese dopo)' : ''}` };
   return null;
 }
 
@@ -531,7 +535,7 @@ function renderHome0() {
     const g = dd(today, nx);
     payHtml = `<div class="card"><h3>Prossima paga</h3><div class="big">${nx.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}</div><div class="sub">${g === 0 ? 'È oggi! Controlla il conto 💸' : g === 1 ? 'Domani! Resisti ancora una notte.' : `Tra ${g} giorni.`}</div><button class="btn sec" style="margin-top:12px" onclick="exportIcs()">Aggiungi le paghe al calendario del telefono</button></div>`;
   } else {
-    payHtml = `<div class="card"><h3>Giorno di paga</h3><div class="sub">Aggiungilo nelle impostazioni: ti dico quanto manca alla prossima paga e ti creo i promemoria per il calendario.</div><button class="btn sec" style="margin-top:12px" onclick="openCfg()">Imposta il giorno di paga</button></div>`;
+    payHtml = c.payday ? '<div class="card"><h3>Paga</h3><div class="sub">Non ci sono altre paghe previste dopo l\'ultima.</div></div>' : `<div class="card"><h3>Giorno di paga</h3><div class="sub">Aggiungilo nelle impostazioni: ti dico quanto manca alla prossima paga e ti creo i promemoria per il calendario.</div><button class="btn sec" style="margin-top:12px" onclick="openCfg()">Imposta il giorno di paga</button></div>`;
   }
   const pj = proj(k); let proHtml;
   if (!pj) proHtml = `<div class="card"><h3>Da qui al traguardo</h3><div class="sub">Imposta la tua paga (oraria o mensile) e ti mostro quanto incasserai.</div><button class="btn sec" style="margin-top:12px" onclick="openCfg()">Imposta la paga</button></div>`;
@@ -578,7 +582,7 @@ function renderCal() {
   const f = new Date(y, m, 1), l = new Date(y, m, dim), all = span(f, l), cur = today >= f && today <= l, rest = cur ? span(today, l) : null;
   const ms = monthStat(y, m), month = c.payMode === 'month';
   $('msTitle').textContent = `Riepilogo di ${MESI[m]}`;
-  $('mStats').innerHTML = `<div><span>Giorni di lavoro</span><b>${all.n}</b></div>${rest ? `<div><span>Ancora da fare (oggi incluso)</span><b>${rest.n}</b></div>` : ''}<div><span>Ore</span><b>${fh(all.h)}</b></div><div><span>${month ? 'Stipendio mensile' : 'Guadagno previsto'}</span><b>${ms.money === null ? '—' : eur(ms.money)}</b></div>${bonusRows(y, m)}${pd ? `<div><span>Giorno di paga</span><b>${fshort(pd)}</b></div>` : ''}<div><span>Ferie nel mese</span><b>${ms.ferie}</b></div><div><span>Permessi/ROL nel mese</span><b>${fh(ms.perm)} h</b></div><div><span>Ferie ${y}</span><b>${c.ferie > 0 ? `${ferieUsate(y)} / ${c.ferie} (restano ${Math.max(0, c.ferie - ferieUsate(y))})` : ferieUsate(y)}</b></div>`;
+  $('mStats').innerHTML = `<div><span>Giorni di lavoro</span><b>${all.n}</b></div>${rest ? `<div><span>Ancora da fare (oggi incluso)</span><b>${rest.n}</b></div>` : ''}<div><span>Ore</span><b>${fh(all.h)}</b></div><div><span>${month ? 'Stipendio mensile' : 'Guadagno previsto'}</span><b>${ms.money === null ? '—' : eur(ms.money)}</b></div>${bonusRows(y, m)}${pd ? `<div><span>${S.cfg.payLag ? 'Giorno di paga (lavoro del mese prima)' : 'Giorno di paga'}</span><b>${fshort(pd)}</b></div>` : ''}<div><span>Ferie nel mese</span><b>${ms.ferie}</b></div><div><span>Permessi/ROL nel mese</span><b>${fh(ms.perm)} h</b></div><div><span>Ferie ${y}</span><b>${c.ferie > 0 ? `${ferieUsate(y)} / ${c.ferie} (restano ${Math.max(0, c.ferie - ferieUsate(y))})` : ferieUsate(y)}</b></div>`;
 }
 function monthStat(y, m) {
   const c = S.cfg, dim = new Date(y, m + 1, 0).getDate(), all = span(new Date(y, m, 1), new Date(y, m, dim));
@@ -678,7 +682,7 @@ function setPM(m) {
   $('cPayL').textContent = m === 'month' ? 'Stipendio mensile (€)' : "Paga all'ora (€)";
   if (prev !== m) $('cPay').value = (m === 'month' ? c.monthly : c.rate) || '';
 }
-function openCfg() { window.confB = confScan(60).length; snapDraw();
+function openCfg() { window.confB = confScan(60).length; snapDraw(); setLag(S.cfg.payLag || 0);
   const c = S.cfg;
   $('cLabel').value = c.label; $('cEnd').value = c.end; $('cStart').value = c.start; $('cHours').value = c.hours;
   $('cOn').value = c.cycleOn; $('cOff').value = c.cycleOff; $('cCy').value = c.cycleStart;
@@ -702,7 +706,7 @@ function saveCfg() {
   const c = S.cfg, pay = parseFloat($('cPay').value) || 0;
   c.label = $('cLabel').value.trim() || 'Traguardo'; c.end = $('cEnd').value; c.start = $('cStart').value;
   if (c.end && !c.start) c.start = ymd(todayD());
-  c.kind = tmpKind; c.mode = tmpMode; c.days = tmpDays.length ? tmpDays : c.days; c.cycleOn = on || c.cycleOn; c.cycleOff = offd; c.cycleStart = $('cCy').value;
+  c.kind = tmpKind; c.payLag = tmpLag; c.mode = tmpMode; c.days = tmpDays.length ? tmpDays : c.days; c.cycleOn = on || c.cycleOn; c.cycleOff = offd; c.cycleStart = $('cCy').value;
   c.hours = hours; c.payMode = tmpPM; if (tmpPM === 'month') c.monthly = pay; else c.rate = pay;
   c.payday = pd; c.payAdj = $('cPayAdj').checked; c.saved = parseFloat($('cSaved').value) || 0;
   c.goalName = $('cGoalN').value.trim(); c.goalAmt = parseFloat($('cGoalA').value) || 0;
@@ -722,7 +726,7 @@ function imp(f) {
 }
 function exportIcs() {
   const k = calc(), c = S.cfg, today = todayD();
-  const end = k && !k.over ? k.end : addD(today, 365), pays = paydays(today, end).slice(0, 36), ev = [];
+  const end = k && !k.over ? k.end : addD(today, 365), pays = paydays(today, payLimit() || end).slice(0, 36), ev = [];
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', fd = (d) => ymd(d).replace(/-/g, '');
   const mk = (id, d, title, alarms) => ev.push('BEGIN:VEVENT', `UID:turno-${id}-${fd(d)}@turno`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${fd(d)}`, `DTEND;VALUE=DATE:${fd(addD(d, 1))}`, `SUMMARY:${title}`, ...alarms.flatMap((t) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, `TRIGGER:${t}`, 'END:VALARM']), 'END:VEVENT');
   pays.forEach((d) => mk('paga', d, '💸 Giorno di paga', ['-PT15H', 'PT9H']));
@@ -1018,7 +1022,7 @@ function advStats() {
   let eta = '';
   if (c.goalAmt > 0) {
     let acc = c.saved || 0, found = null; const m0 = t.getFullYear() * 12 + t.getMonth();
-    for (let q = m0; q < m0 + 60 && !found; q++) { const my = Math.floor(q / 12), mm = q % 12; if (k && !k.over && new Date(my, mm, 1) > k.end) break; const st = monthStat(my, mm); if (st.money === null) break; acc += st.money; if (acc >= c.goalAmt) found = new Date(my, mm, 1); }
+    for (let q = m0; q < m0 + 60 && !found; q++) { const my = Math.floor(q / 12), mm = q % 12; if (k && !k.over && new Date(my, mm, 1) > k.end) break; const st = monthStat(my, mm); if (st.money === null) break; acc += st.money; if (acc >= c.goalAmt) found = new Date(my, mm + (c.payLag || 0), 1); }
     eta = `<p class="sub" style="margin-top:10px">${found ? `A questo ritmo raggiungi «${esc(c.goalName || 'il tuo obiettivo')}» a <b>${MESI[found.getMonth()]} ${found.getFullYear()}</b>.` : 'Con la paga e il periodo che hai impostato non raggiungi l\'obiettivo.'} <span style="color:var(--faint)">(Calcolo sui guadagni previsti, senza le tue spese.)</span></p>`;
   }
   const bars = R.map((r) => `<div class="mr"><div class="mh"><span>${r.m}</span><span>${fh(r.h)} h${r.e !== null ? ' · ' + eur(r.e) : ''}</span></div><div class="bar"><i style="width:${Math.round(r.h / mx * 100)}%"></i></div></div>`).join('');
@@ -1063,7 +1067,7 @@ function obDone() {
   const c = S.cfg, t = todayD(), n = parseFloat(String(ob.pay).replace(',', '.')) || 0;
   c.kind = ob.kind; if (ob.kind === 'end') { c.end = ob.end; c.start = ymd(t); c.label = (ob.label || '').trim() || 'Il mio traguardo'; }
   c.mode = ob.mode; c.days = ob.days.length ? ob.days : c.days; c.hours = parseFloat(String(ob.hours).replace(',', '.')) || 8; c.cycleOn = parseInt(ob.on, 10) || 5; c.cycleOff = parseInt(ob.off, 10) || 0; c.cycleStart = ob.cy;
-  c.payMode = ob.pm; if (ob.pm === 'month') c.monthly = n; else c.rate = n; c.payday = Math.min(31, Math.max(0, parseInt(ob.pd, 10) || 0));
+  c.payMode = ob.pm; c.payLag = ob.lag ? 1 : 0; if (ob.pm === 'month') c.monthly = n; else c.rate = n; c.payday = Math.min(31, Math.max(0, parseInt(ob.pd, 10) || 0));
   first = true; save(); toast('Tutto pronto!');
 }
 function obSkip() { S.cfg.kind = 'end'; save(); openCfg(); }
@@ -1075,7 +1079,7 @@ function obHtml() {
   if (ob.s === 0) b = `<h2 style="font-size:1.5rem;line-height:1.2">Benvenuto in Turno 👋</h2><p class="sub">Ti aiuto a tenere il conto del tuo lavoro: giorni, ore, ferie e paga. Bastano 3 domande e potrai cambiare tutto dopo.</p><h3 style="margin-top:14px">Che tipo di lavoro hai?</h3><button class="btn sec" style="text-align:left;margin-bottom:8px" onclick="obPick('end')"><b>Ho una data di fine</b><br><span class="sub">Contratto a termine, stagione, stage, supplenza. Ti mostro quanti giorni di lavoro mancano.</span></button><button class="btn sec" style="text-align:left" onclick="obPick('open')"><b>Lavoro senza scadenza</b><br><span class="sub">Tempo indeterminato o nessuna data. Ti aiuto a seguire turni, ferie e paga.</span></button><p class="hint">Hai sbagliato, o a lavoro cambia qualcosa? Puoi cambiare scelta quando vuoi dalle impostazioni ⚙︎.</p><button class="quote" style="margin-top:10px" onclick="obSkip()"><small>Salta la guida e imposta da solo</small></button>`;
   else if (ob.s === 1) b = `<h2>Quando finisce?</h2><p class="sub">Scegli l'ultimo giorno del tuo contratto o della tua stagione. Conterò solo i giorni in cui lavori davvero.</p><div class="f"><label>Data di fine *</label><input type="date" id="obE" value="${ob.end}"></div><div class="f"><label>Come lo chiami? (facoltativo)</label><input type="text" id="obL" maxlength="40" value="${esc(ob.label)}" placeholder="Es. Fine contratto, Fine stagione"></div>` + nav('Avanti');
   else if (ob.s === 2) b = `<h2>Come lavori?</h2><p class="sub">Scegli come si ripetono i tuoi giorni di lavoro.</p><div class="seg">${P('week', 'Stessi giorni ogni settimana')}${P('cycle', 'A ciclo (lavoro e riposo)')}</div>` + (ob.mode === 'week' ? `<div class="f" style="margin-top:12px"><label>In quali giorni lavori?</label><div class="chips">${ORDER.map((n, i) => `<button type="button" class="chip ${ob.days.includes(n) ? 'on' : ''}" onclick="obDay(${n})">${LET[i]}</button>`).join('')}</div></div>` : `<div class="row2" style="margin-top:12px"><div class="f"><label>Giorni di lavoro di fila</label><input type="number" id="obOn" min="1" inputmode="numeric" value="${ob.on}"></div><div class="f"><label>Giorni di riposo di fila</label><input type="number" id="obOff" min="0" inputmode="numeric" value="${ob.off}"></div></div><div class="f"><label>Primo giorno di lavoro di un ciclo</label><input type="date" id="obCy" value="${ob.cy}"></div>`) + `<div class="f"><label>Ore di lavoro al giorno</label><input type="number" id="obH" step="0.5" min="0" inputmode="decimal" value="${ob.hours}"></div><p class="hint">Hai turni mattina, pomeriggio e notte, o maggiorazioni? Si impostano dopo dalle impostazioni, con Pro.</p>` + nav('Avanti');
-  else if (ob.s === 3) b = `<h2>Quanto guadagni?</h2><p class="sub">Facoltativo: serve per le stime di guadagno e per ricordarti il giorno di paga. Puoi lasciare vuoto.</p><div class="seg">${Q('hour', "All'ora")}${Q('month', 'Al mese')}</div><div class="row2" style="margin-top:12px"><div class="f"><label>${ob.pm === 'month' ? 'Stipendio mensile (€)' : "Paga all'ora (€)"}</label><input type="number" id="obP" step="0.01" min="0" inputmode="decimal" value="${ob.pay}"></div><div class="f"><label>Giorno di paga (1-31)</label><input type="number" id="obD" min="0" max="31" inputmode="numeric" value="${ob.pd}"></div></div><p class="hint">31 = ultimo giorno del mese.</p>` + nav('Avanti');
+  else if (ob.s === 3) b = `<h2>Quanto guadagni?</h2><p class="sub">Facoltativo: serve per le stime di guadagno e per ricordarti il giorno di paga. Puoi lasciare vuoto.</p><div class="seg">${Q('hour', "All'ora")}${Q('month', 'Al mese')}</div><div class="row2" style="margin-top:12px"><div class="f"><label>${ob.pm === 'month' ? 'Stipendio mensile (€)' : "Paga all'ora (€)"}</label><input type="number" id="obP" step="0.01" min="0" inputmode="decimal" value="${ob.pay}"></div><div class="f"><label>Giorno di paga (1-31)</label><input type="number" id="obD" min="0" max="31" inputmode="numeric" value="${ob.pd}"></div></div><p class="hint">31 = ultimo giorno del mese.</p><div class="seg" style="margin-top:8px"><button type="button" class="${ob.lag ? '' : 'on'}" onclick="obSet('lag', 0)">Paga nel mese stesso</button><button type="button" class="${ob.lag ? 'on' : ''}" onclick="obSet('lag', 1)">Il mese dopo</button></div><p class="hint">«Il mese dopo»: lavori a gennaio e ricevi lo stipendio il 15 febbraio.</p>` + nav('Avanti');
   else b = `<h2>Tutto pronto 🎉</h2><p class="sub">Ecco cosa trovi nell'app:</p><div class="rows" style="margin:6px 0 10px"><div><span><b>Conto</b></span><b>${ob.kind === 'end' ? 'giorni di lavoro che mancano' : 'il tuo mese e i prossimi giorni'}</b></div><div><span><b>Calendario</b></span><b>tocca un giorno per ferie, permessi, note</b></div><div><span><b>Statistiche</b></span><b>ore, paga, ferie e ponti</b></div><div><span><b>Extra</b></span><b>${ob.kind === 'end' ? 'NASpI, TFR e checklist di uscita' : 'paga e banca ore'}</b></div></div><p class="hint">In ⚙︎ Impostazioni puoi aggiungere ferie, account e sincronizzazione, e cambiare tipo di lavoro quando vuoi.</p><div class="opts" style="margin-top:14px">${back}<button class="btn" onclick="obDone()">Inizia</button></div>`;
   return `<div class="card" style="margin-top:18px">${dots}${b}</div>`;
 }
@@ -1648,7 +1652,7 @@ function renderAg() {
 }
 applyEvc();
 /* ---------- protezione dati, versione, segnalazioni ---------- */
-const APP_VER='2026-12-12 02:34-ro7';
+const APP_VER='2026-12-12 02:42-jcm';
 const REPORT_MAIL = '';
 /* copie di sicurezza locali */
 function snapList() { try { return JSON.parse(localStorage.getItem('turno_bk') || '[]'); } catch (e) { return []; } }
@@ -1761,6 +1765,10 @@ function reportSend() {
   if (navigator.share) { navigator.share({ title: 'Segnalazione Turno', text: tx }).catch(() => {}); return; }
   try { navigator.clipboard.writeText(tx).then(() => toast('Segnalazione copiata: incollala dove vuoi inviarla.')); } catch (e) { toast('Non riesco a copiare: fai uno screenshot di questa schermata.'); }
 }
+/* ---------- paga nel mese stesso o il mese dopo ---------- */
+let tmpLag = 0;
+function setLag(v) { tmpLag = v; seg('lg-', v, [0, 1]); }
+function payTail(pays, k) { const l = pays[pays.length - 1]; return S.cfg.payLag && l && l > k.end ? ` (l'ultima il ${fshort(l)}, dopo la fine)` : ''; }
 /* ---------- account e sincronizzazione (Firebase) ---------- */
 const FB = { apiKey: "AIzaSyBf9_RgZ7UGtlqu_ySIsLQQ4qk9ymJr6WI", authDomain: "turno-6b6fb.firebaseapp.com", projectId: "turno-6b6fb", storageBucket: "turno-6b6fb.firebasestorage.app", messagingSenderId: "5394387407", appId: "1:5394387407:web:1f4691b23b193fbdb882ba" };
 let cloudUser = null, cloudDb = null, pushT = null, cloudReady = false;
