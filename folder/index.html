@@ -221,6 +221,11 @@ details.acc>.in{padding-bottom:16px}
 .wh.today b{color:var(--ac)}
 .wh i{display:block;height:3px;border-radius:2px;margin:2px 6px 0}
 .tl .bk.wb{padding:1px 2px;font-size:.58rem;border-left-width:3px;border-radius:5px}
+.grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+.day{min-width:0}
+.day.ag{width:100%;max-width:100%}
+.day.ag .ps{max-width:100%;box-sizing:border-box}
+#v-ag .day.blank{aspect-ratio:auto;min-height:68px}
 .pv b{display:block;font:600 .98rem Sora,system-ui,sans-serif}
 .pv span{display:block;font-size:.76rem;color:var(--dim);margin-top:2px;line-height:1.3}
 .row2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
@@ -306,9 +311,11 @@ details.acc>.in{padding-bottom:16px}
   <label class="chk"><input type="checkbox" id="cShake"> Scuoti il telefono per trasformare l'app in una calcolatrice</label>
   <p class="hint">La RAL (dal contratto o dalla busta paga) serve per TFR e NASpI. Senza account resta su questo dispositivo; con l'account viene sincronizzata nel cloud.</p>
   <div class="sec-t">Account e sincronizzazione</div><div id="acc"></div>
+  <div class="sec-t">Copie di sicurezza e spazio</div><div id="snapBox"></div>
   <div class="sec-t">Aspetto</div>
   <div class="f"><div class="seg"><button type="button" id="th-auto" onclick="setTh('auto')">Automatico</button><button type="button" id="th-dark" onclick="setTh('dark')">Scuro</button><button type="button" id="th-light" onclick="setTh('light')">Chiaro</button></div></div>
   <button class="btn" style="margin-top:6px" onclick="saveCfg()">Salva</button>
+  <button class="btn sec" type="button" onclick="reportOpen()" style="margin-top:10px">⚑ Segnala un problema</button>
   <button class="btn sec" type="button" onclick="undoDo()" style="margin-top:10px">↩︎ Annulla l'ultima modifica</button>
   <button class="btn sec" id="instBtn" onclick="instApp()" style="margin-top:10px">Installa come app</button><div class="opts" style="margin-top:10px"><button class="btn sec" onclick="exp()">Scarica backup</button><button class="btn sec" onclick="document.getElementById('cFile').click()">Ripristina backup</button></div>
   <input type="file" id="cFile" accept="application/json" hidden onchange="imp(this.files[0])">
@@ -399,7 +406,7 @@ function holName(d) {
 const hol = (d) => !!holName(d);
 
 /* ---------- giorni ---------- */
-function base(d) {
+function base(d) { if (kindOf() === 'end' && S.cfg.end && d > parse(S.cfg.end)) return false;
   const c = S.cfg;
   if (c.mode === 'rot' && PRO()) return !!rotShift(d);
   if (c.mode === 'cycle') {
@@ -622,7 +629,7 @@ function go0(t) {
   ['home', 'cal', 'stats', 'x', 'pro'].forEach((v) => { $('v-' + v).hidden = v !== t; $('n-' + v).classList.toggle('on', v === t); });
   window.scrollTo(0, 0);
 }
-function render() { applyEvc(); [renderHome, renderCal, renderStats, renderX, renderPro, renderAg].forEach((f) => { try { f(); } catch (e) { console.error(f.name, e); window.lastErr = f.name + ': ' + e.message; } }); if (window.lastErr) { toast('Errore in ' + window.lastErr); window.lastErr = ''; } simBarUpdate(); }
+function render() { applyEvc(); [renderHome, renderCal, renderStats, renderX, renderPro, renderAg].forEach((f) => { try { f(); } catch (e) { console.error(f.name, e); window.lastErr = f.name + ': ' + e.message; errLog(window.lastErr); errBar(); } }); if (window.lastErr) { toast('Errore in ' + window.lastErr); window.lastErr = ''; } simBarUpdate(); }
 
 /* ---------- sheets ---------- */
 const openS = (n) => $('ov-' + n).classList.add('open');
@@ -671,7 +678,7 @@ function setPM(m) {
   $('cPayL').textContent = m === 'month' ? 'Stipendio mensile (€)' : "Paga all'ora (€)";
   if (prev !== m) $('cPay').value = (m === 'month' ? c.monthly : c.rate) || '';
 }
-function openCfg() { window.confB = confScan(60).length;
+function openCfg() { window.confB = confScan(60).length; snapDraw();
   const c = S.cfg;
   $('cLabel').value = c.label; $('cEnd').value = c.end; $('cStart').value = c.start; $('cHours').value = c.hours;
   $('cOn').value = c.cycleOn; $('cOff').value = c.cycleOff; $('cCy').value = c.cycleStart;
@@ -1176,7 +1183,7 @@ function exportDead() {
   download(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Turno//IT', 'CALSCALE:GREGORIAN', ...ev, 'END:VCALENDAR'].join('\r\n')], { type: 'text/calendar' }), 'turno-scadenze.ics');
   toast('Aprilo per aggiungere le scadenze al calendario.');
 }
-function quickBar() { return quickBar0() + agHomeCard(); }
+function quickBar() { return quickBar0() + agHomeCard() + sizeWarn(); }
 function quickBar0() {
   const t = todayD(), k = calc(); if (kindOf() === 'end' && !k) return '';
   const i = info(t), nx = paydays(t, new Date(t.getFullYear(), t.getMonth() + 3, 1))[0];
@@ -1640,6 +1647,120 @@ function renderAg() {
   const wk = $('agWk'); if (wk) wk.scrollTop = Math.max(0, (agWkFirst - 30) * 24 / 60);
 }
 applyEvc();
+/* ---------- protezione dati, versione, segnalazioni ---------- */
+const APP_VER='2026-12-12 02:34-ro7';
+const REPORT_MAIL = '';
+/* copie di sicurezza locali */
+function snapList() { try { return JSON.parse(localStorage.getItem('turno_bk') || '[]'); } catch (e) { return []; } }
+function snapTake(json, why) { try { const L = snapList(); L.unshift({ ts: Date.now(), why, d: json }); while (L.length > 5) L.pop(); localStorage.setItem('turno_bk', JSON.stringify(L)); } catch (e) {} }
+const dataSize = () => new Blob([JSON.stringify(S)]).size;
+function applyS(o) {
+  S = { cfg: { ...D0.cfg, ...o.cfg }, ex: o.ex || {}, notes: o.notes || {}, mood: o.mood || {}, chk: o.chk || {} }; first = true;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  UND.st = []; UND.last = JSON.stringify(S); applyTheme(); render();
+}
+function snapRestore(i) {
+  const x = snapList()[i]; if (!x || !confirm('Ripristinare la copia del ' + new Date(x.ts).toLocaleString('it-IT') + '? I dati attuali vengono prima salvati in una copia.')) return;
+  let o; try { o = JSON.parse(x.d); if (!o.cfg) throw 0; } catch (e) { toast('Copia non valida.'); return; }
+  snapTake(JSON.stringify(S), 'Prima del ripristino'); applyS(o);
+  try { localStorage.setItem('turno_mod', Date.now()); } catch (e) {} if (window.cloudPush) cloudPush(); snapDraw(); toast('Copia ripristinata.');
+}
+function snapDraw() {
+  const el = $('snapBox'); if (!el) return; const L = snapList(), sz = dataSize(), pc = Math.min(100, Math.round(sz / 10000));
+  el.innerHTML = `<div class="sub" style="margin:0 0 6px">Spazio dati: <b>${fh(sz / 1024)} KB</b> su circa 1.000 KB sincronizzabili (${pc}%)</div><div class="bar ${pc > 60 ? '' : 'g'}"><i style="width:${Math.max(2, pc)}%"></i></div><button class="btn sec sm" type="button" style="margin:8px 0" onclick="archiveOld()">Archivia i dati più vecchi di un anno</button>`
+    + (L.length ? L.map((x, i) => `<div class="br"><div><b>${esc(x.why)}</b><span>${new Date(x.ts).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}</span></div><button class="btn sm sec" type="button" onclick="snapRestore(${i})">Ripristina</button></div>`).join('') : '<p class="hint">Nessuna copia ancora: la prima si crea da sola alla prossima modifica.</p>')
+    + '<p class="hint">Le ultime 5 copie restano su questo dispositivo e si creano da sole: una al giorno e prima di ogni unione o sovrascrittura con il cloud.</p>';
+}
+function archiveOld() {
+  const cut = (new Date().getFullYear() - 1) + '-01-01', out = { ex: {}, notes: {}, mood: {} }; let n = 0;
+  ['ex', 'notes', 'mood'].forEach((k) => Object.keys(S[k]).forEach((q) => { if (/^\d{4}-\d{2}-\d{2}$/.test(q) && q < cut) { out[k][q] = S[k][q]; n++; } }));
+  if (!n) { toast('Non ci sono dati più vecchi di un anno.'); return; }
+  if (!confirm(`Archiviare ${n} voci precedenti al ${fdate(parse(cut))}? Scarico un file di archivio e le tolgo dall'app (le statistiche di quegli anni non le vedrai più).`)) return;
+  download(new Blob([JSON.stringify(out)], { type: 'application/json' }), `turno-archivio-${ymd(new Date())}.json`);
+  ['ex', 'notes', 'mood'].forEach((k) => Object.keys(out[k]).forEach((q) => { delete S[k][q]; }));
+  save(); snapDraw(); toast('Dati vecchi archiviati.');
+}
+function sizeWarn() {
+  const pc = Math.round(dataSize() / 10000); if (pc < 60) return '';
+  return `<div class="card" style="margin:12px 0 0"><div class="sub" style="color:var(--${pc >= 85 ? 'bad' : 'warn'});font-weight:700">I tuoi dati occupano il ${pc}% dello spazio sincronizzabile.</div><div class="sub" style="margin-top:4px">Oltre il limite la sincronizzazione si ferma. Archivia i dati più vecchi dalle impostazioni.</div><button class="btn sec sm" style="margin-top:8px" onclick="openCfg()">Apri le impostazioni</button></div>`;
+}
+function undoPush() {
+  if (window.SIM) return; const cur = JSON.stringify(S); if (cur === UND.last) return;
+  const d = ymd(new Date()); if (localStorage.getItem('turno_bkd') !== d) { try { localStorage.setItem('turno_bkd', d); } catch (e) {} snapTake(UND.last, 'Copia automatica del giorno'); }
+  UND.st.push(UND.last); if (UND.st.length > 20) UND.st.shift(); UND.last = cur; undoShow();
+}
+/* sincronizzazione sicura: unione quando due dispositivi hanno modificato */
+function mergeS(L, R, lNewer) {
+  const old = lNewer ? R : L, nw = lNewer ? L : R, o = JSON.parse(JSON.stringify(old));
+  o.cfg = { ...(o.cfg || {}), ...(nw.cfg || {}) };
+  ['ex', 'notes', 'mood', 'chk'].forEach((k) => { o[k] = { ...(old[k] || {}), ...(nw[k] || {}) }; });
+  const uni = (a, b, key) => { const m = {}; (a || []).concat(b || []).forEach((x) => { m[key(x)] = x; }); return Object.keys(m).map((q) => m[q]); };
+  o.cfg.ev = uni((old.cfg || {}).ev, (nw.cfg || {}).ev, (x) => x.id);
+  o.cfg.hist = uni((old.cfg || {}).hist, (nw.cfg || {}).hist, (x) => x.nm + x.a + x.b);
+  return o;
+}
+async function cloudPushNow(force) {
+  if (!cloudUser || window.SIM) return;
+  if (dataSize() > 980000) { toast('Dati troppo grandi per la sincronizzazione: archivia i dati vecchi (Impostazioni).'); return; }
+  const ref = cloudDb.collection('users').doc(cloudUser.uid);
+  if (!force) { const sn = await ref.get(); if (sn.exists && (+sn.data().updated || 0) > (+localStorage.getItem('turno_rts') || 0)) { await cloudSync(); return; } }
+  const ts = Date.now(); await ref.set({ data: JSON.stringify(S), updated: ts });
+  try { localStorage.setItem('turno_mod', ts); localStorage.setItem('turno_rts', ts); } catch (e) {}
+}
+async function cloudSync() {
+  if (window.SIM || !cloudUser) return;
+  try {
+    const snap = await cloudDb.collection('users').doc(cloudUser.uid).get(), ex = snap.exists, rts = ex ? +snap.data().updated || 0 : 0;
+    const known = +localStorage.getItem('turno_rts') || 0, mod = +localStorage.getItem('turno_mod') || 0, lc = mod > known, rc = ex && rts > known;
+    let Rm = null; if (ex) { try { Rm = JSON.parse(snap.data().data); } catch (e) { Rm = null; } if (!Rm || !Rm.cfg) Rm = null; }
+    if (!ex || !Rm) { await cloudPushNow(true); toast('Dati salvati nel cloud.'); }
+    else if (rc && lc) { snapTake(JSON.stringify(S), 'Prima dell\'unione con il cloud'); snapTake(snap.data().data, 'Versione del cloud prima dell\'unione'); applyS(mergeS(S, Rm, mod > rts)); await cloudPushNow(true); toast('Dati modificati su due dispositivi: li ho uniti.'); }
+    else if (rc) { if (JSON.stringify(S) !== JSON.stringify(Rm)) snapTake(JSON.stringify(S), 'Prima di scaricare i dati dal cloud'); applyS(Rm); localStorage.setItem('turno_rts', rts); localStorage.setItem('turno_mod', rts); toast('Dati sincronizzati.'); }
+    else if (lc) { await cloudPushNow(true); toast('Dati salvati nel cloud.'); }
+    else localStorage.setItem('turno_rts', rts);
+    cloudReady = true;
+  } catch (e) { toast('Sincronizzazione non riuscita.'); }
+}
+/* nuova versione */
+let verShown = false;
+function verCheck() {
+  if (verShown || location.protocol.indexOf('http') !== 0 || navigator.onLine === false) return;
+  fetch(location.pathname, { cache: 'no-store' }).then((r) => r.text()).then((tx) => { const m = tx.match(new RegExp("APP_" + "VER='([^']+)';")); if (m && m[1] !== APP_VER) verShow(); }).catch(() => {});
+}
+function verApply() { fetch(location.pathname, { cache: 'reload' }).finally(() => location.reload()); }
+function verShow() {
+  verShown = true; const e = document.createElement('div');
+  e.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:31;background:var(--ac);color:var(--on);padding:6px 6px 6px 16px;border-radius:99px;font-size:.84rem;font-weight:700;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px)';
+  e.innerHTML = 'Nuova versione disponibile <button onclick="verApply()" style="border:0;border-radius:99px;padding:8px 14px;background:var(--on);color:var(--tx);font:700 .8rem Manrope,system-ui,sans-serif;cursor:pointer">Aggiorna</button>';
+  document.body.appendChild(e);
+}
+if (location.protocol.indexOf('http') === 0) { setTimeout(verCheck, 8000); setInterval(verCheck, 1200000); document.addEventListener('visibilitychange', () => { if (!document.hidden) verCheck(); }); }
+/* errori e segnalazioni */
+const ERRS = []; let errT = 0;
+function errLog(m) { ERRS.push(new Date().toISOString().slice(11, 19) + ' ' + String(m).slice(0, 200)); if (ERRS.length > 10) ERRS.shift(); }
+function errBar() {
+  if (Date.now() - errT < 300000) return; errT = Date.now(); const e = document.createElement('div'), b = 'border:0;border-radius:99px;padding:8px 12px;background:#fff;color:#000;font:700 .8rem Manrope,system-ui,sans-serif;cursor:pointer';
+  e.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:31;background:var(--bad);color:#fff;padding:6px 6px 6px 16px;border-radius:99px;font-size:.84rem;font-weight:700;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px)';
+  e.innerHTML = `Qualcosa non ha funzionato <button style="${b}" onclick="this.parentNode.remove();reportOpen()">Segnala</button><button style="${b}" onclick="this.parentNode.remove()" aria-label="Chiudi">✕</button>`;
+  document.body.appendChild(e); setTimeout(() => e.remove(), 12000);
+}
+window.addEventListener('error', (e) => { if (!e.message || e.message === 'Script error.' || (e.filename && e.filename.indexOf(location.host) < 0)) return; errLog(`${e.message} (${String(e.filename || '').split('/').pop()}:${e.lineno})`); errBar(); });
+window.addEventListener('unhandledrejection', (e) => { const m = e.reason && e.reason.message || e.reason; if (!m) return; errLog('Promise: ' + m); errBar(); });
+function reportDiag() {
+  return `Turno ${APP_VER}\nBrowser: ${navigator.userAgent}\nSchermo: ${innerWidth}x${innerHeight}\nModalità: ${kindOf() || '-'} / ${S.cfg.mode}\nPro: ${PRO() ? 'sì' : 'no'}\nDati: ${fh(dataSize() / 1024)} KB, ${Object.keys(S.ex).length} giorni segnati, ${evAll().length} impegni\nErrori recenti:\n${ERRS.join('\n') || '(nessuno)'}`;
+}
+function reportOpen() {
+  const old = $('ov-rep'); if (old) old.remove();
+  const o = document.createElement('div'); o.className = 'ov open'; o.id = 'ov-rep'; o.onclick = (ev) => { if (ev.target === o) o.remove(); };
+  o.innerHTML = '<div class="sheet"><div class="sh"><h3>Segnala un problema</h3><button class="ib" onclick="$(\'ov-rep\').remove()" aria-label="Chiudi">✕</button></div><p class="sub" style="margin:0 0 10px">Racconta cosa è successo. Aggiungo da solo alcune informazioni tecniche (versione, telefono, errori): <b>nessun tuo dato personale</b>, né paghe né impegni.</p><div class="f"><label>Cosa è successo? In quale schermata?</label><input type="text" id="repT" maxlength="300" placeholder="Es. nel calendario, toccando un giorno, non si apre nulla"></div><details style="margin-bottom:10px"><summary class="hint">Cosa viene inviato</summary><pre id="repD" style="white-space:pre-wrap;font-size:.7rem;color:var(--dim)"></pre></details><button class="btn" onclick="reportSend()">Condividi la segnalazione</button></div>';
+  document.body.appendChild(o); $('repD').textContent = reportDiag();
+}
+function reportSend() {
+  const tx = `Segnalazione Turno\n\n${($('repT') || {}).value || '(nessuna descrizione)'}\n\n${reportDiag()}`;
+  if (REPORT_MAIL) { location.href = 'mailto:' + REPORT_MAIL + '?subject=' + encodeURIComponent('Segnalazione Turno') + '&body=' + encodeURIComponent(tx); return; }
+  if (navigator.share) { navigator.share({ title: 'Segnalazione Turno', text: tx }).catch(() => {}); return; }
+  try { navigator.clipboard.writeText(tx).then(() => toast('Segnalazione copiata: incollala dove vuoi inviarla.')); } catch (e) { toast('Non riesco a copiare: fai uno screenshot di questa schermata.'); }
+}
 /* ---------- account e sincronizzazione (Firebase) ---------- */
 const FB = { apiKey: "AIzaSyBf9_RgZ7UGtlqu_ySIsLQQ4qk9ymJr6WI", authDomain: "turno-6b6fb.firebaseapp.com", projectId: "turno-6b6fb", storageBucket: "turno-6b6fb.firebasestorage.app", messagingSenderId: "5394387407", appId: "1:5394387407:web:1f4691b23b193fbdb882ba" };
 let cloudUser = null, cloudDb = null, pushT = null, cloudReady = false;
