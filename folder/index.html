@@ -1652,8 +1652,8 @@ function renderAg() {
 }
 applyEvc();
 /* ---------- protezione dati, versione, segnalazioni ---------- */
-const APP_VER='2026-12-12 02:42-jcm';
-const REPORT_MAIL = '';
+const APP_VER='2026-12-13 04:06-kx9';
+const REPORT_MAIL = 'saltarelli.gabriel07@gmail.com';
 /* copie di sicurezza locali */
 function snapList() { try { return JSON.parse(localStorage.getItem('turno_bk') || '[]'); } catch (e) { return []; } }
 function snapTake(json, why) { try { const L = snapList(); L.unshift({ ts: Date.now(), why, d: json }); while (L.length > 5) L.pop(); localStorage.setItem('turno_bk', JSON.stringify(L)); } catch (e) {} }
