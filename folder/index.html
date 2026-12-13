@@ -226,6 +226,7 @@ details.acc>.in{padding-bottom:16px}
 .day.ag{width:100%;max-width:100%}
 .day.ag .ps{max-width:100%;box-sizing:border-box}
 #v-ag .day.blank{aspect-ratio:auto;min-height:68px}
+.day.mal{background:rgba(242,122,122,.14);border-color:var(--bad)}
 .pv b{display:block;font:600 .98rem Sora,system-ui,sans-serif}
 .pv span{display:block;font-size:.76rem;color:var(--dim);margin-top:2px;line-height:1.3}
 .row2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
@@ -275,6 +276,8 @@ details.acc>.in{padding-bottom:16px}
   <div class="opts">
     <button class="btn sec" onclick="apply('ferie')">🌴 Ferie</button><button class="btn sec" onclick="apply('perm')">⏱ Permesso / ROL</button>
     <button class="btn sec" onclick="apply('extra')">➕ Lavoro extra</button><button class="btn sec" onclick="apply('libero')">🛋 Giorno libero</button>
+    <button class="btn sec" onclick="apply('mal')">🤒 Malattia</button><button class="btn sec" onclick="apply('p104')">♿ Permesso 104</button>
+    <button class="btn sec" onclick="apply('cong')">👶 Congedo</button><button class="btn sec" onclick="apply('stud')">🎓 Permesso studio</button>
   </div>
   <div class="opts"><button class="btn sec" onclick="saveNote()">Salva solo la nota</button><button class="btn" onclick="apply('reset')">Giorno normale</button></div>
 </div></div>
@@ -299,6 +302,10 @@ details.acc>.in{padding-bottom:16px}
   <p class="hint" style="margin:-4px 0 10px">31 = ultimo giorno del mese. Vuoto = nessun giorno di paga.</p>
   <div class="f"><label>Quando ricevi la paga?</label><div class="seg"><button type="button" id="lg-0" onclick="setLag(0)">Nel mese stesso</button><button type="button" id="lg-1" onclick="setLag(1)">Il mese dopo</button></div></div>
   <p class="hint" style="margin:-4px 0 10px">«Il mese dopo»: lavori a gennaio e ricevi lo stipendio il 15 febbraio. Così conto anche l'ultima paga, che arriva dopo la fine del contratto.</p>
+  <div class="row2"><div class="f"><label>Mensilità all'anno</label><select id="cMens" style="width:100%;background:var(--s2);border:1.5px solid var(--line);border-radius:12px;color:var(--tx);padding:11px;font:inherit;font-size:.93rem"><option value="12">12 (nessuna extra)</option><option value="13">13 (tredicesima)</option><option value="14">14 (anche quattordicesima)</option></select></div><div class="f"><label>14ª pagata a</label><select id="cM14" style="width:100%;background:var(--s2);border:1.5px solid var(--line);border-radius:12px;color:var(--tx);padding:11px;font:inherit;font-size:.93rem"><option value="5">Giugno</option><option value="6">Luglio</option></select></div></div>
+  <p class="hint" style="margin:-4px 0 10px">Valgono con lo stipendio mensile. La tredicesima arriva a dicembre; l'importo è proporzionale ai mesi lavorati nell'anno (stima).</p>
+  <div class="row2"><div class="f"><label>Buono pasto al giorno (€)</label><input type="number" id="cMeal" step="0.01" min="0" inputmode="decimal"></div><div class="f"><label>Indennità mensile (€)</label><input type="number" id="cAllow" step="1" min="0" inputmode="decimal"></div></div>
+  <p class="hint" style="margin:-4px 0 10px">Il buono pasto conta per ogni giorno lavorato. Entrambi entrano nelle stime di guadagno e nel controllo busta paga.</p>
   <label class="chk"><input type="checkbox" id="cPayAdj"> Se cade nel weekend o in una festa, pagano il giorno lavorativo prima</label>
   <div id="proBox"></div>
   <div class="sec-t">Obiettivo, ferie e permessi (facoltativo)</div>
@@ -313,6 +320,7 @@ details.acc>.in{padding-bottom:16px}
   <label class="chk"><input type="checkbox" id="cShake"> Scuoti il telefono per trasformare l'app in una calcolatrice</label>
   <p class="hint">La RAL (dal contratto o dalla busta paga) serve per TFR e NASpI. Senza account resta su questo dispositivo; con l'account viene sincronizzata nel cloud.</p>
   <div class="sec-t">Account e sincronizzazione</div><div id="acc"></div>
+  <div class="sec-t">Sicurezza e leggibilità</div><div id="pinBox"></div>
   <div class="sec-t">Copie di sicurezza e spazio</div><div id="snapBox"></div>
   <div class="sec-t">Aspetto</div>
   <div class="f"><div class="seg"><button type="button" id="th-auto" onclick="setTh('auto')">Automatico</button><button type="button" id="th-dark" onclick="setTh('dark')">Scuro</button><button type="button" id="th-light" onclick="setTh('light')">Chiaro</button></div></div>
@@ -424,6 +432,7 @@ function info(d) {
     if (e.t === 'extra') return { w: 1, h: e.h || c.hours, t: 'extra' };
     if (e.t === 'ferie') return { w: 0, h: 0, t: 'ferie' };
     if (e.t === 'work') return { w: 1, h: e.h || shiftH(d) || c.hours, t: 'work' };
+    if (LV[e.t]) return { w: 0, h: 0, t: e.t };
     if (e.t === 'libero') return { w: 0, h: 0, t: 'libero' };
     if (e.t === 'perm' && norm(d)) { const hh = Math.max(0, (shiftH(d) || c.hours) - (e.h || 0)); return { w: hh > 0 ? 1 : 0, h: hh, t: 'perm', ph: e.h || 0 }; }
   }
@@ -469,7 +478,7 @@ function proj(k) { const p = proj0(k); if (!p) return p; const b = bonus(k.today
 function proj0(k) {
   const c = S.cfg, pays = paydays(k.today, payLimit() || k.end);
   if (c.payMode === 'month' && c.monthly > 0) {
-    if (c.payday) return { total: pays.length * c.monthly, sub: `${pays.length} ${pays.length === 1 ? 'paga' : 'paghe'} da ${eur(c.monthly)}` + payTail(pays, k) };
+    if (c.payday) return { total: pays.length * c.monthly + mensExtra(pays), sub: `${pays.length} ${pays.length === 1 ? 'paga' : 'paghe'} da ${eur(c.monthly)}` + payTail(pays, k) + mensTxt(pays) };
     return { total: c.monthly * k.cal / 30.44, approx: 1, sub: `Stima su circa ${fh(k.cal / 30.44)} mesi di stipendio` };
   }
   if (c.payMode !== 'month' && c.rate > 0) return { total: k.r.h * c.rate, sub: `${fh(k.r.h)} ore × ${eur(c.rate)}${S.cfg.payLag ? ' (pagate il mese dopo)' : ''}` };
@@ -574,8 +583,8 @@ function renderCal() {
   let html = '<div class="day blank"></div>'.repeat(pad);
   for (let n = 1; n <= dim; n++) {
     const d = new Date(y, m, n), i = info(d), k = ymd(d);
-    const cls = { work: '', off: 'off', fest: 'fest', ferie: 'ferie', perm: 'perm', libero: 'libero', extra: 'extra' }[i.t];
-    const tag = { work: (S.ex[k] && S.ex[k].t === 'work' ? '<small>cambio</small>' : S.cfg.mode === 'rot' && rotTok(d) ? `<small>${esc(rotTok(d))}</small>` : '<i></i>'), ferie: '<small>ferie</small>', perm: `<small>${fh(i.ph || 0)}h</small>`, extra: '<small>extra</small>', fest: '<small>festa</small>' }[i.t] || '';
+    const cls = { work: '', off: 'off', fest: 'fest', ferie: 'ferie', perm: 'perm', libero: 'libero', extra: 'extra', mal: 'mal', p104: 'perm', cong: 'perm', stud: 'perm' }[i.t];
+    const tag = { work: (S.ex[k] && S.ex[k].t === 'work' ? '<small>cambio</small>' : S.cfg.mode === 'rot' && rotTok(d) ? `<small>${esc(rotTok(d))}</small>` : '<i></i>'), ferie: '<small>ferie</small>', perm: `<small>${fh(i.ph || 0)}h</small>`, extra: '<small>extra</small>', fest: '<small>festa</small>', mal: '<small>malattia</small>', p104: '<small>104</small>', cong: '<small>congedo</small>', stud: '<small>studio</small>' }[i.t] || '';
     html += `<button class="day ${cls} ${k === ymd(today) ? 'today' : ''} ${k === pk ? 'pd' : ''} ${S.notes[k] ? 'nt' : ''} ${mgDay(d) ? 'mg' : ''} ${cfDay(d) ? 'cf' : ''}" onclick="pick('${k}')" aria-label="${n} ${MESI[m]}">${n}${tag}${evMark(d)}</button>`;
   }
   $('cal').innerHTML = html;
@@ -589,7 +598,7 @@ function monthStat(y, m) {
   let ferie = 0, perm = 0;
   Object.keys(S.ex).forEach((k) => { if (k.startsWith(`${y}-${p2(m + 1)}-`)) { const e = S.ex[k], d = parse(k); if (e.t === 'ferie' && norm(d)) ferie++; if (e.t === 'perm' && norm(d)) perm += e.h || 0; } });
   let money = c.payMode === 'month' ? (c.monthly > 0 ? c.monthly : null) : (c.rate > 0 ? all.h * c.rate : null);
-  if (money !== null) money += bonus(new Date(y, m, 1), new Date(y, m, dim));
+  if (money !== null) money += bonus(new Date(y, m, 1), new Date(y, m, dim)) + perksM(y, m); if (money !== null && c.payMode === 'month') money += mensMonth(y, m);
   return { n: all.n, h: all.h, ferie, perm, money };
 }
 function shift(n) { view = new Date(view.getFullYear(), view.getMonth() + n, 1); renderCal(); }
@@ -633,7 +642,7 @@ function go0(t) {
   ['home', 'cal', 'stats', 'x', 'pro'].forEach((v) => { $('v-' + v).hidden = v !== t; $('n-' + v).classList.toggle('on', v === t); });
   window.scrollTo(0, 0);
 }
-function render() { applyEvc(); [renderHome, renderCal, renderStats, renderX, renderPro, renderAg].forEach((f) => { try { f(); } catch (e) { console.error(f.name, e); window.lastErr = f.name + ': ' + e.message; errLog(window.lastErr); errBar(); } }); if (window.lastErr) { toast('Errore in ' + window.lastErr); window.lastErr = ''; } simBarUpdate(); }
+function render() { applyEvc(); fabSync(); [renderHome, renderCal, renderStats, renderX, renderPro, renderAg].forEach((f) => { try { f(); } catch (e) { console.error(f.name, e); window.lastErr = f.name + ': ' + e.message; errLog(window.lastErr); errBar(); } }); if (window.lastErr) { toast('Errore in ' + window.lastErr); window.lastErr = ''; } simBarUpdate(); }
 
 /* ---------- sheets ---------- */
 const openS = (n) => $('ov-' + n).classList.add('open');
@@ -645,7 +654,7 @@ function pick(k) {
   sel = k;
   const d = parse(k), i = info(d), e = S.ex[k];
   $('dTitle').textContent = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('dState').textContent = { work: `Giorno di lavoro · ${fh(i.h)} ore`, off: 'Giorno libero (di solito non lavori)', fest: holName(d) || 'Festività', ferie: 'Ferie', perm: `Permesso di ${fh(i.ph || 0)} ore · lavori ${fh(i.h)} ore`, libero: 'Giorno libero segnato da te', extra: `Lavoro extra · ${fh(i.h)} ore` }[i.t];
+  $('dState').textContent = { work: `Giorno di lavoro · ${fh(i.h)} ore`, off: 'Giorno libero (di solito non lavori)', fest: holName(d) || 'Festività', ferie: 'Ferie', perm: `Permesso di ${fh(i.ph || 0)} ore · lavori ${fh(i.h)} ore`, libero: 'Giorno libero segnato da te', extra: `Lavoro extra · ${fh(i.h)} ore`, mal: 'Malattia', p104: 'Permesso legge 104', cong: 'Congedo', stud: 'Permesso studio' }[i.t];
   $('dH').value = e && e.h ? e.h : ''; swPrep(k); dayMg(k); dayEv(k); $('dEnd').value = ''; $('dNote').value = S.notes[k] || ''; $('dErr').textContent = '';
   openS('day');
 }
@@ -682,7 +691,7 @@ function setPM(m) {
   $('cPayL').textContent = m === 'month' ? 'Stipendio mensile (€)' : "Paga all'ora (€)";
   if (prev !== m) $('cPay').value = (m === 'month' ? c.monthly : c.rate) || '';
 }
-function openCfg() { window.confB = confScan(60).length; snapDraw(); setLag(S.cfg.payLag || 0);
+function openCfg() { window.confB = confScan(60).length; snapDraw(); setLag(S.cfg.payLag || 0); $('cMens').value = S.cfg.mens || 12; $('cM14').value = S.cfg.m14 || 6; $('cMeal').value = S.cfg.meal || ''; $('cAllow').value = S.cfg.allow || ''; pinDraw();
   const c = S.cfg;
   $('cLabel').value = c.label; $('cEnd').value = c.end; $('cStart').value = c.start; $('cHours').value = c.hours;
   $('cOn').value = c.cycleOn; $('cOff').value = c.cycleOff; $('cCy').value = c.cycleStart;
@@ -706,7 +715,7 @@ function saveCfg() {
   const c = S.cfg, pay = parseFloat($('cPay').value) || 0;
   c.label = $('cLabel').value.trim() || 'Traguardo'; c.end = $('cEnd').value; c.start = $('cStart').value;
   if (c.end && !c.start) c.start = ymd(todayD());
-  c.kind = tmpKind; c.payLag = tmpLag; c.mode = tmpMode; c.days = tmpDays.length ? tmpDays : c.days; c.cycleOn = on || c.cycleOn; c.cycleOff = offd; c.cycleStart = $('cCy').value;
+  c.kind = tmpKind; c.payLag = tmpLag; c.mens = parseInt($('cMens').value, 10) || 12; c.m14 = parseInt($('cM14').value, 10) || 6; c.meal = parseFloat($('cMeal').value) || 0; c.allow = parseFloat($('cAllow').value) || 0; c.mode = tmpMode; c.days = tmpDays.length ? tmpDays : c.days; c.cycleOn = on || c.cycleOn; c.cycleOff = offd; c.cycleStart = $('cCy').value;
   c.hours = hours; c.payMode = tmpPM; if (tmpPM === 'month') c.monthly = pay; else c.rate = pay;
   c.payday = pd; c.payAdj = $('cPayAdj').checked; c.saved = parseFloat($('cSaved').value) || 0;
   c.goalName = $('cGoalN').value.trim(); c.goalAmt = parseFloat($('cGoalA').value) || 0;
@@ -811,7 +820,7 @@ function renderX() { renderX0(); accordify($('v-x'), EXSPEC); $('v-x').insertAdj
 function renderX0() {
   const c = S.cfg, k = calc(), el = $('v-x'), t = tenure(), today = todayD();
   let h = `<div class="card" style="margin-top:14px"><h2>Da quanto lavori</h2>${t ? `<div class="big">${t.y ? t.y + ' a ' : ''}${t.m} m ${t.d} g</div><div class="sub">${t.days} giorni dall'assunzione, circa <b>${t.worked}</b> giorni di lavoro effettivo.</div>` : `<div class="sub">Imposta la data di assunzione per vedere da quanto sei lì dentro.</div><button class="btn sec" style="margin-top:12px" onclick="openCfg()">Imposta</button>`}</div>`;
-  h += deadHtml() + periodsHtml();
+  h += deadHtml() + periodsHtml() + leaveHtml();
   if (!k || k.over) { el.innerHTML = h + (kindOf() === 'open' ? '' : '<div class="card"><div class="sub">Imposta una data di arrivo nelle impostazioni per vedere il resto.</div></div>'); return; }
   const r = remDays(k);
   h += `<div class="card"><h2>Metriche del dolore</h2><div class="rows"><div><span>Lunedì da sopportare</span><b>${r.mon}</b></div><div><span>Venerdì (quasi liberi)</span><b>${r.fri}</b></div><div><span>Ore di lavoro effettivo</span><b>${fh(k.r.h)}</b></div></div></div>`;
@@ -926,8 +935,8 @@ function payCalc(y, m) {
     else { o.h += i.h; const s = c.mode === 'rot' ? rotShift(d) : null; if (s) { const n = nightH(s); o.nt += n; o.eN += n * hr * (c.nightPct || 0) / 100; } }
     if (hol(d) || d.getDay() === 0) { o.fs += i.h; o.eF += i.h * hr * (c.holPct || 0) / 100; }
   }
-  o.base = c.payMode === 'month' ? c.monthly + o.ex * hr : (o.h + o.ex + o.ferie * c.hours + o.perm) * hr;
-  o.total = o.base + o.eN + o.eF + o.eX;
+  o.base = c.payMode === 'month' ? c.monthly + mensMonth(y, m) + o.ex * hr : (o.h + o.ex + o.ferie * c.hours + o.perm) * hr;
+  o.pk = perksM(y, m); o.total = o.base + o.eN + o.eF + o.eX + o.pk;
   return o;
 }
 function payHtml() {
@@ -937,7 +946,7 @@ function payHtml() {
   if (!(c.payMode === 'month' ? c.monthly > 0 : c.rate > 0)) return `<div class="card">${head}<p class="sub">Imposta prima la paga nelle impostazioni.</p><button class="btn sec" onclick="openCfg()">Imposta la paga</button></div>`;
   const o = payCalc(y, m), real = S.chk[pcKey()] || 0, r = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`;
   const rows = [r('Giorni lavorati', o.days), r('Ore lavorate', fh(o.h + o.ex) + ' h'), o.ex > 0 ? r('di cui extra', fh(o.ex) + ' h') : '', o.ferie ? r('Ferie', o.ferie + ' giorni') : '', o.perm ? r('Permessi/ROL', fh(o.perm) + ' h') : '',
-    r('Paga base', eur2(o.base)), o.eN > 0 ? r(`Notte (${fh(o.nt)} h)`, '+ ' + eur2(o.eN)) : '', o.eF > 0 ? r(`Domenica/festivi (${fh(o.fs)} h)`, '+ ' + eur2(o.eF)) : '', o.eX > 0 ? r('Extra', '+ ' + eur2(o.eX)) : '', r('<b>Totale previsto (netto)</b>', eur2(o.total))].join('');
+    r('Paga base', eur2(o.base)), o.eN > 0 ? r(`Notte (${fh(o.nt)} h)`, '+ ' + eur2(o.eN)) : '', o.eF > 0 ? r(`Domenica/festivi (${fh(o.fs)} h)`, '+ ' + eur2(o.eF)) : '', o.eX > 0 ? r('Extra', '+ ' + eur2(o.eX)) : '', (o.pk > 0 ? r('Buoni pasto e indennità', '+ ' + eur2(o.pk)) : ''), r('<b>Totale previsto (netto)</b>', eur2(o.total))].join('');
   let res = '';
   if (real > 0) { const df = real - o.total, tol = Math.max(5, o.total * .02);
     res = Math.abs(df) <= tol ? `<p class="sub" style="margin-top:10px"><b>✓ Torna.</b> Differenza di ${eur2(Math.abs(df))}, nei limiti.</p>` : df < 0 ? `<p class="sub" style="margin-top:10px"><b>⚠ Ti hanno dato ${eur2(-df)} in meno del previsto.</b> Controlla ore e maggiorazioni qui sopra e chiedi spiegazioni al datore di lavoro o a un patronato.</p>` : `<p class="sub" style="margin-top:10px">Hai ${eur2(df)} in più del previsto: forse un premio, un arretrato o una voce che non ho contato.</p>`; }
@@ -1652,7 +1661,7 @@ function renderAg() {
 }
 applyEvc();
 /* ---------- protezione dati, versione, segnalazioni ---------- */
-const APP_VER='2026-12-13 04:06-kx9';
+const APP_VER='2026-12-13 16:25-0j4';
 const REPORT_MAIL = 'saltarelli.gabriel07@gmail.com';
 /* copie di sicurezza locali */
 function snapList() { try { return JSON.parse(localStorage.getItem('turno_bk') || '[]'); } catch (e) { return []; } }
@@ -1769,6 +1778,60 @@ function reportSend() {
 let tmpLag = 0;
 function setLag(v) { tmpLag = v; seg('lg-', v, [0, 1]); }
 function payTail(pays, k) { const l = pays[pays.length - 1]; return S.cfg.payLag && l && l > k.end ? ` (l'ultima il ${fshort(l)}, dopo la fine)` : ''; }
+/* ---------- mensilità, buoni pasto, malattia, accesso rapido, PIN ---------- */
+const LV = { mal: ['🤒', 'Malattia'], p104: ['♿', 'Permessi legge 104'], cong: ['👶', 'Congedi'], stud: ['🎓', 'Permessi studio'] };
+EXSPEC['Malattia e permessi particolari'] = 'Giorni di malattia, 104, congedi e permessi studio';
+function mensFrac(y) { const c = S.cfg, a = new Date(y, 0, 1), b = new Date(y, 11, 31); let s = c.hire ? parse(c.hire) : a, e = kindOf() === 'end' && c.end ? parse(c.end) : b; s = s > a ? s : a; e = e < b ? e : b; return e < s ? 0 : Math.min(1, (dd(s, e) + 1) / 365); }
+function mensMonth(y, m) { const c = S.cfg, n = c.mens || 12; if (c.payMode !== 'month' || !(c.monthly > 0) || n <= 12) return 0; let x = 0; if (m === 11) x += c.monthly * mensFrac(y); if (n >= 14 && m === (c.m14 === 5 ? 5 : 6)) x += c.monthly * mensFrac(y); return x; }
+function mensExtra(pays) { return pays.reduce((a, d) => a + mensMonth(d.getFullYear(), d.getMonth()), 0); }
+function mensTxt(pays) { const x = mensExtra(pays); return x > 0 ? ` + ${eur(x)} di ${(S.cfg.mens || 12) >= 14 ? '13ª e 14ª' : '13ª'} (stima)` : ''; }
+function perksM(y, m) { const c = S.cfg; let v = 0; if (c.meal > 0) v += c.meal * span(new Date(y, m, 1), new Date(y, m + 1, 0)).n; if (c.allow > 0) v += c.allow; return v; }
+function perks(a, b) { const c = S.cfg; let v = 0; if (c.meal > 0) v += c.meal * span(a, b).n; if (c.allow > 0) v += c.allow * (dd(a, b) + 1) / 30.44; return v; }
+function proj(k) {
+  const p = proj0(k); if (!p) return p; const b = bonus(k.today, k.end), pk = perks(k.today, k.end);
+  return { ...p, total: p.total + b + pk, sub: p.sub + (b > 0 ? bonusTxt(k, b) : '') + (pk > 0 ? ` + ${eur(pk)} di buoni pasto e indennità` : '') };
+}
+function leaveHtml() {
+  const y = todayD().getFullYear(), cnt = {}; Object.keys(LV).forEach((k) => { cnt[k] = [0, 0]; });
+  Object.keys(S.ex).forEach((q) => { const e = S.ex[q]; if (!LV[e.t]) return; const yy = +q.slice(0, 4); if (yy === y) cnt[e.t][0]++; if (yy === y - 1) cnt[e.t][1]++; });
+  const row = (a, b) => `<div><span>${a}</span><b>${b}</b></div>`;
+  return `<div class="card"><h2>Malattia e permessi particolari</h2><div class="rows" style="margin-top:6px">${Object.keys(LV).map((k) => row(LV[k][0] + ' ' + LV[k][1], `${cnt[k][0]} giorni nel ${y}` + (cnt[k][1] ? ` · ${cnt[k][1]} nel ${y - 1}` : ''))).join('')}</div><p class="hint">Segna questi giorni toccando una data nel Calendario. Il periodo massimo di malattia (comporto) e il trattamento economico dipendono dal tuo contratto: controlla il CCNL.</p></div>`;
+}
+/* accesso rapido */
+function fabInit() {
+  if ($('fab')) return; const b = document.createElement('button'); b.id = 'fab'; b.type = 'button'; b.setAttribute('aria-label', 'Aggiungi'); b.textContent = '＋';
+  b.style.cssText = 'position:fixed;right:16px;bottom:calc(82px + env(safe-area-inset-bottom,0px));z-index:25;width:52px;height:52px;border-radius:50%;border:0;background:var(--ac);color:var(--on);font-size:1.6rem;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer';
+  b.onclick = fabOpen; document.body.appendChild(b);
+}
+function fabSync() { fabInit(); $('fab').hidden = kindOf() === ''; }
+function fabOpen() {
+  const old = $('ov-fab'); if (old) old.remove(); const o = document.createElement('div'); o.className = 'ov open'; o.id = 'ov-fab'; o.onclick = (e) => { if (e.target === o) o.remove(); };
+  const B = (a, t) => `<button class="btn sec" type="button" onclick="${a}">${t}</button>`;
+  o.innerHTML = `<div class="sheet"><div class="sh"><h3>Aggiungi</h3><button class="ib" onclick="$('ov-fab').remove()" aria-label="Chiudi">✕</button></div><div class="opts">${B("fabMark('ferie')", '🌴 Ferie oggi')}${B("fabMark('mal')", '🤒 Malattia oggi')}${B("fabMark('libero')", '🛋 Libero oggi')}${B('fabEv()', '📌 Nuovo impegno')}</div>${B('fabDay()', 'Altro per oggi (permesso, nota…)')}</div>`;
+  document.body.appendChild(o);
+}
+function fabMark(t) { $('ov-fab').remove(); S.ex[ymd(todayD())] = { t }; save(); toast('Segnato per oggi.'); }
+function fabEv() { $('ov-fab').remove(); evOpen('', ymd(todayD())); }
+function fabDay() { $('ov-fab').remove(); pick(ymd(todayD())); }
+/* PIN e dimensione del testo */
+const hashPin = async (p) => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('turno:' + p)); return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join(''); } catch (e) { let h = 5381; for (const ch of 'turno:' + p) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return 'x' + h; } };
+function pinDraw() {
+  const el = $('pinBox'); if (!el) return; const on = !!localStorage.getItem('turno_pin'), fs = localStorage.getItem('turno_fs') || '100';
+  el.innerHTML = `<div class="f"><label>Blocco con PIN (solo su questo dispositivo)</label>${on ? '<button class="btn sec" type="button" onclick="pinClear()">Rimuovi il PIN</button>' : '<button class="btn sec" type="button" onclick="pinSet()">Imposta un PIN di 4 cifre</button>'}</div><p class="hint" style="margin:-4px 0 10px">L'app si blocca dopo 2 minuti in background. Se dimentichi il PIN, cancella i dati del sito dal browser (con un account i dati si recuperano).</p><div class="f"><label>Dimensione del testo</label><div class="seg">${[['100', 'Normale'], ['112', 'Grande'], ['125', 'Molto grande']].map(([v, l]) => `<button type="button" class="${fs === v ? 'on' : ''}" onclick="fsSet('${v}')">${l}</button>`).join('')}</div></div>`;
+}
+async function pinSet() { const p = prompt('Scegli un PIN di 4 cifre'); if (p === null) return; if (!/^\d{4}$/.test(p)) { toast('Il PIN deve avere 4 cifre.'); return; } if (prompt('Ripeti il PIN') !== p) { toast('I PIN non coincidono.'); return; } localStorage.setItem('turno_pin', await hashPin(p)); pinDraw(); toast('PIN impostato.'); }
+function pinClear() { const p = prompt('Scrivi il PIN attuale per rimuoverlo'); if (p === null) return; hashPin(p).then((h) => { if (h === localStorage.getItem('turno_pin')) { localStorage.removeItem('turno_pin'); pinDraw(); toast('PIN rimosso.'); } else toast('PIN sbagliato.'); }); }
+function fsSet(v) { localStorage.setItem('turno_fs', v); document.documentElement.style.fontSize = v + '%'; pinDraw(); }
+function pinLock() {
+  if ($('pinLk') || !localStorage.getItem('turno_pin')) return; const o = document.createElement('div'); o.id = 'pinLk';
+  o.style.cssText = 'position:fixed;inset:0;z-index:300;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px';
+  o.innerHTML = '<div style="font:600 1.2rem Sora,system-ui,sans-serif">Turno</div><div class="sub">Scrivi il PIN</div><input id="pinIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off" style="width:150px;text-align:center;font-size:1.6rem;letter-spacing:.4em;padding:10px;border-radius:14px;border:1.5px solid var(--line);background:var(--s2);color:var(--tx)"><div class="err" id="pinErr"></div>';
+  document.body.appendChild(o); const i = $('pinIn'); i.focus();
+  i.oninput = async () => { if (i.value.length === 4) { if ((await hashPin(i.value)) === localStorage.getItem('turno_pin')) o.remove(); else { i.value = ''; $('pinErr').textContent = 'PIN sbagliato.'; } } };
+}
+let hidAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (hidAt && Date.now() - hidAt > 120000) pinLock(); });
+document.documentElement.style.fontSize = (localStorage.getItem('turno_fs') || '100') + '%';
+pinLock(); fabInit();
 /* ---------- account e sincronizzazione (Firebase) ---------- */
 const FB = { apiKey: "AIzaSyBf9_RgZ7UGtlqu_ySIsLQQ4qk9ymJr6WI", authDomain: "turno-6b6fb.firebaseapp.com", projectId: "turno-6b6fb", storageBucket: "turno-6b6fb.firebasestorage.app", messagingSenderId: "5394387407", appId: "1:5394387407:web:1f4691b23b193fbdb882ba" };
 let cloudUser = null, cloudDb = null, pushT = null, cloudReady = false;
