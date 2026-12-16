@@ -246,6 +246,7 @@ details.acc>.in{padding-bottom:16px}
       <div class="grid" id="dows"></div><div class="grid" id="cal" style="margin-top:5px"></div>
       <div class="leg"><span style="--c:var(--ac)">Lavoro extra</span><span style="--c:var(--ac2)">Ferie</span><span style="--c:var(--warn)">Permesso / nota</span><span style="--c:var(--bad)">Festività</span><span style="--c:var(--warn)">Maggiorazione</span><span style="--c:var(--bad)">⚠ Da controllare</span></div>
       <p class="hint">€ = giorno di paga. Tocca un giorno per ferie, permessi, note.</p>
+      <button class="btn sec sm" type="button" onclick="cwOpen()" style="margin-top:8px">📋 Copia una settimana</button>
     </section>
     <section class="card"><h2 id="msTitle" style="text-transform:capitalize"></h2><div class="rows" id="mStats"></div></section>
   </main>
@@ -534,7 +535,7 @@ function renderHome0() {
     return;
   }
   const R = 108, C = 2 * Math.PI * R, off = C * (1 - k.pct / 100), today = k.today;
-  const ti = info(today), tmsg = { work: `Oggi lavori ${fh(ti.h)} ore.`, extra: `Oggi lavori ${fh(ti.h)} ore (extra).`, perm: `Oggi lavori ${fh(ti.h)} ore (permesso di ${fh(ti.ph)}).`, ferie: 'Oggi sei in ferie 🌴', libero: 'Oggi è un tuo giorno libero.', fest: `Oggi è festa: ${holName(today) || 'festività'}.`, off: 'Oggi non lavori.' }[ti.t];
+  const ti = info(today), tmsg = { work: `Oggi lavori ${fh(ti.h)} ore.`, extra: `Oggi lavori ${fh(ti.h)} ore (extra).`, perm: `Oggi lavori ${fh(ti.h)} ore (permesso di ${fh(ti.ph)}).`, ferie: 'Oggi sei in ferie 🌴', libero: 'Oggi è un tuo giorno libero.', fest: `Oggi è festa: ${holName(today) || 'festività'}.`, off: 'Oggi non lavori.', mal: 'Oggi sei in malattia 🤒', p104: 'Oggi hai un permesso legge 104.', cong: 'Oggi sei in congedo.', stud: 'Oggi hai un permesso studio.' }[ti.t];
   const nf = nextWhere(today, ti.w === 1), nfTxt = nf ? `${ti.w === 1 ? 'Prossimo giorno libero' : 'Si torna al lavoro'}: <b>${fshort(nf)}</b> (${dd(today, nf) === 1 ? 'domani' : `tra ${dd(today, nf)} giorni`}).` : '';
   const nt = S.notes[ymd(today)];
 
@@ -642,7 +643,7 @@ function go0(t) {
   ['home', 'cal', 'stats', 'x', 'pro'].forEach((v) => { $('v-' + v).hidden = v !== t; $('n-' + v).classList.toggle('on', v === t); });
   window.scrollTo(0, 0);
 }
-function render() { applyEvc(); fabSync(); [renderHome, renderCal, renderStats, renderX, renderPro, renderAg].forEach((f) => { try { f(); } catch (e) { console.error(f.name, e); window.lastErr = f.name + ': ' + e.message; errLog(window.lastErr); errBar(); } }); if (window.lastErr) { toast('Errore in ' + window.lastErr); window.lastErr = ''; } simBarUpdate(); }
+function render() { applyEvc(); fabSync(); shSync(); [renderHome, renderCal, renderStats, renderX, renderPro, renderAg].forEach((f) => { try { f(); } catch (e) { console.error(f.name, e); window.lastErr = f.name + ': ' + e.message; errLog(window.lastErr); errBar(); } }); if (window.lastErr) { toast('Errore in ' + window.lastErr); window.lastErr = ''; } simBarUpdate(); }
 
 /* ---------- sheets ---------- */
 const openS = (n) => $('ov-' + n).classList.add('open');
@@ -1097,7 +1098,7 @@ function renderOpenHome2() {
   const c = S.cfg, el = $('v-home'), t = todayD(), y = t.getFullYear(), m = t.getMonth(), f = new Date(y, m, 1), l = new Date(y, m + 1, 0);
   const all = span(f, l), rest = span(t, l), done = t > f ? span(f, addD(t, -1)).n : 0, pct = all.n ? Math.round(done / all.n * 100) : 0, ms = monthStat(y, m), ti = info(t);
   const R = 108, C = 2 * Math.PI * R, hr = t.getHours(), hi = hr < 12 ? 'Buongiorno' : hr < 18 ? 'Buon pomeriggio' : 'Buonasera';
-  const tmsg = { work: `Oggi lavori ${fh(ti.h)} ore.`, extra: `Oggi lavori ${fh(ti.h)} ore (extra).`, perm: `Oggi lavori ${fh(ti.h)} ore (permesso di ${fh(ti.ph)}).`, ferie: 'Oggi sei in ferie 🌴', libero: 'Oggi è un tuo giorno libero.', fest: `Oggi è festa: ${holName(t) || 'festività'}.`, off: 'Oggi non lavori.' }[ti.t];
+  const tmsg = { mal: 'Oggi sei in malattia 🤒', p104: 'Oggi hai un permesso legge 104.', cong: 'Oggi sei in congedo.', stud: 'Oggi hai un permesso studio.',  work: `Oggi lavori ${fh(ti.h)} ore.`, extra: `Oggi lavori ${fh(ti.h)} ore (extra).`, perm: `Oggi lavori ${fh(ti.h)} ore (permesso di ${fh(ti.ph)}).`, ferie: 'Oggi sei in ferie 🌴', libero: 'Oggi è un tuo giorno libero.', fest: `Oggi è festa: ${holName(t) || 'festività'}.`, off: 'Oggi non lavori.' }[ti.t];
   const nf = nextWhere(t, ti.w === 1), nfTxt = nf ? `${ti.w === 1 ? 'Prossimo giorno libero' : 'Si torna al lavoro'}: <b>${fshort(nf)}</b> (${dd(t, nf) === 1 ? 'domani' : `tra ${dd(t, nf)} giorni`}).` : '', nt = S.notes[ymd(t)];
   const dn = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'], em = (d, x) => x.w ? (c.mode === 'rot' && PRO() && rotCode(d) ? SE[rotCode(d)] : '💼') : ({ ferie: '🌴', fest: '🎉', libero: '🛋' }[x.t] || '·');
   const strip = [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = addD(t, i), x = info(d); return `<div class="wd ${x.w ? 'on' : ''}" style="cursor:default;${i === 0 ? 'box-shadow:0 0 0 2px var(--tx)' : ''}"><span>${em(d, x)}</span><small>${dn[d.getDay()]} ${d.getDate()}</small></div>`; }).join('');
@@ -1200,7 +1201,7 @@ function quickBar() { return quickBar0() + agHomeCard() + sizeWarn(); }
 function quickBar0() {
   const t = todayD(), k = calc(); if (kindOf() === 'end' && !k) return '';
   const i = info(t), nx = paydays(t, new Date(t.getFullYear(), t.getMonth() + 3, 1))[0];
-  const oggi = i.w ? `lavori ${fh(i.h)} h` : ({ ferie: 'ferie 🌴', fest: 'festa 🎉', libero: 'libero' }[i.t] || 'riposo'), P = [`Oggi: <b>${oggi}</b>`];
+  const oggi = i.w ? `lavori ${fh(i.h)} h` : ({ ferie: 'ferie 🌴', fest: 'festa 🎉', libero: 'libero', mal: 'malattia 🤒', p104: 'permesso 104', cong: 'congedo', stud: 'permesso studio' }[i.t] || 'riposo'), P = [`Oggi: <b>${oggi}</b>`];
   if (nx) P.push(`Paga: <b>${dd(t, nx) === 0 ? 'oggi' : `tra ${dd(t, nx)} gg`}</b>`);
   if (k && !k.over) P.push(`Mancano: <b>${k.r.n} gg di lavoro</b>`);
   return `<div class="card" style="margin:12px 0 0;padding:12px 16px"><div class="sub" style="display:flex;flex-wrap:wrap;gap:4px 16px">${P.map((x) => `<span>${x}</span>`).join('')}</div></div>`;
@@ -1661,7 +1662,7 @@ function renderAg() {
 }
 applyEvc();
 /* ---------- protezione dati, versione, segnalazioni ---------- */
-const APP_VER='2026-12-13 16:25-0j4';
+const APP_VER='2026-12-16 01:25-w5g';
 const REPORT_MAIL = 'saltarelli.gabriel07@gmail.com';
 /* copie di sicurezza locali */
 function snapList() { try { return JSON.parse(localStorage.getItem('turno_bk') || '[]'); } catch (e) { return []; } }
@@ -1832,6 +1833,81 @@ function pinLock() {
 let hidAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (hidAt && Date.now() - hidAt > 120000) pinLock(); });
 document.documentElement.style.fontSize = (localStorage.getItem('turno_fs') || '100') + '%';
 pinLock(); fabInit();
+/* ---------- turni personalizzati, copia settimana, timbratura ---------- */
+const partMin = (p) => { const a = tmin(p[0]); let b = tmin(p[1]); if (b <= a) b += 1440; return [a, b]; };
+function shSync() {
+  SO.length = 4; (S.cfg.cs || []).forEach((x) => { SO.push(x.id); SE[x.id] = x.e || '🕘'; SL[x.id] = (x.n || x.id).slice(0, 4).toLowerCase(); SN[x.id] = x.n || x.id; });
+  const sel = $('dSh'); if (sel) { const v = sel.value; sel.innerHTML = '<option value="">Lo stesso di prima</option>' + SO.slice(1).map((k) => `<option value="${k}">${SE[k]} ${esc(SN[k])}</option>`).join(''); sel.value = v; }
+}
+function rotShift(d) {
+  if (!PRO()) return null; const k = rotCode(d); if (!k) return null; const cs = (S.cfg.cs || []).find((x) => x.id === k);
+  if (cs) { const parts = [[cs.s1, cs.f1]]; if (cs.s2 && cs.f2) parts.push([cs.s2, cs.f2]); return { code: k, start: cs.s1, end: parts[parts.length - 1][1], parts }; }
+  const t = PD().t[k]; return t ? { code: k, start: t[0], end: t[1], parts: [[t[0], t[1]]] } : null;
+}
+function shiftH(d) { if (S.cfg.mode !== 'rot' || !PRO()) return 0; const s = rotShift(d); if (!s) return 0; return s.parts.reduce((t, p) => { const [a, b] = partMin(p); return t + b - a; }, 0) / 60; }
+function nightH(s) { let t = 0; (s.parts || [[s.start, s.end]]).forEach((p) => { const [a, b] = partMin(p); [-1440, 0, 1440].forEach((o) => { t += Math.max(0, Math.min(b, 1800 + o) - Math.max(a, 1320 + o)); }); }); return t / 60; }
+function workBusy(d) {
+  const c = S.cfg, out = [];
+  const iv = (x) => { const i = info(x); if (!i.w) return null; const s = c.mode === 'rot' && PRO() ? rotShift(x) : null; if (s) return s.parts.map(partMin); const a = tmin(c.stT || '09:00'); return [[a, a + Math.round(i.h * 60)]]; };
+  const t = iv(d), p = iv(addD(d, -1));
+  if (t) t.forEach(([a, b]) => out.push([a, Math.min(b, 1440), `${hhmm(a)}–${hhmm(b)}`]));
+  if (p) p.forEach(([a, b]) => { if (b > 1440) out.push([0, b - 1440, `${hhmm(a)}–${hhmm(b)} di ieri`]); });
+  return out;
+}
+function csId() { const ids = (S.cfg.cs || []).map((x) => +String(x.id).slice(1) || 0); return 'c' + (Math.max(0, ...ids) + 1); }
+function csAdd() {
+  const g = (q) => $(q).value, n = g('csN').trim(), s1 = g('csS1'), f1 = g('csF1'), s2 = g('csS2'), f2 = g('csF2');
+  if (!n || !s1 || !f1) { toast('Scrivi nome, inizio e fine.'); return; }
+  if ((s2 && !f2) || (!s2 && f2)) { toast('Per il secondo tratto servono inizio e fine.'); return; }
+  if ((S.cfg.cs || []).length >= 6) { toast('Massimo 6 turni personalizzati.'); return; }
+  const o = { id: csId(), n: n.slice(0, 16), e: (g('csE').trim() || '🕘').slice(0, 4), s1, f1 }; if (s2) { o.s2 = s2; o.f2 = f2; }
+  S.cfg.cs = (S.cfg.cs || []).concat(o); save(); toast('Turno creato: lo trovi nella rotazione e nel cambio turno.');
+}
+function csDel(id) { if (!confirm('Eliminare questo turno? I giorni che lo usano risulteranno di riposo.')) return; S.cfg.cs = S.cfg.cs.filter((x) => x.id !== id); save(); }
+function customHtml() {
+  const L = S.cfg.cs || [];
+  return `<div class="card"><h2>Turni personalizzati</h2><p class="hint" style="margin:0 0 8px">Crea i tuoi turni (spezzato, chiusura, reperibilità…). Poi li scegli nella rotazione (Impostazioni → Orario → Turni) e nel cambio turno.</p>${L.map((x) => `<div class="br"><div><b>${esc(x.e)} ${esc(x.n)}</b><span>${x.s1}–${x.f1}${x.s2 ? ' e ' + x.s2 + '–' + x.f2 : ''}</span></div><button class="btn sm sec" onclick="csDel('${x.id}')" aria-label="Elimina">✕</button></div>`).join('') || '<p class="sub">Nessun turno creato ancora.</p>'}<div class="f" style="margin-top:10px"><label>Nome</label><input type="text" id="csN" maxlength="16" placeholder="Es. Spezzato"></div><div class="f"><label>Icona (un emoji, facoltativa)</label><input type="text" id="csE" maxlength="4" placeholder="🍽"></div><div class="row2"><div class="f"><label>Inizio</label><input type="time" id="csS1"></div><div class="f"><label>Fine</label><input type="time" id="csF1"></div></div><p class="hint" style="margin:-4px 0 6px">Secondo tratto (solo per i turni spezzati, facoltativo):</p><div class="row2"><div class="f"><label>Inizio</label><input type="time" id="csS2"></div><div class="f"><label>Fine</label><input type="time" id="csF2"></div></div><button class="btn sec" onclick="csAdd()">Crea il turno</button></div>`;
+}
+function wkCopy() { for (let w = 1; w < tmpN; w++) tmpW[w] = tmpW[0].slice(); drawWk(); }
+function drawWk() {
+  const el = $('pwBox'); if (!el) return; const nm = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
+  el.innerHTML = '<div class="seg" style="margin-bottom:10px">' + [1, 2, 3, 4].map((n) => `<button type="button" class="${tmpN === n ? 'on' : ''}" onclick="setPn(${n})">${n}</button>`).join('') + '</div>'
+    + Array.from({ length: tmpN }, (_, w) => `${tmpN > 1 ? `<div class="hint" style="margin:10px 0 4px"><b>Settimana ${w + 1}</b></div>` : ''}<div class="wg">${nm.map((x) => `<div class="dow">${x}</div>`).join('')}${tmpW[w].map((v, i) => `<button type="button" class="wd ${v ? 'on' : ''}" onclick="wkCyc(${w},${i})"><span>${SE[v] || '🕘'}</span><small>${v ? SL[v] : 'riposo'}</small></button>`).join('')}</div>`).join('')
+    + (tmpN > 1 ? '<button class="btn sec sm" type="button" style="margin-top:8px" onclick="wkCopy()">Copia la settimana 1 su tutte</button>' : '');
+}
+function cwOpen() {
+  const old = $('ov-cw'); if (old) old.remove(); const o = document.createElement('div'); o.className = 'ov open'; o.id = 'ov-cw'; o.onclick = (e) => { if (e.target === o) o.remove(); };
+  o.innerHTML = `<div class="sheet"><div class="sh"><h3>Copia una settimana</h3><button class="ib" onclick="$('ov-cw').remove()" aria-label="Chiudi">✕</button></div><p class="sub" style="margin:0 0 10px">Copio sulle settimane successive i giorni che hai modificato a mano: cambi turno, giorni liberi, lavoro extra, permessi. Ferie e malattia non vengono copiate.</p><div class="f"><label>Un giorno qualsiasi della settimana da copiare</label><input type="date" id="cwD" value="${ymd(todayD())}"></div><div class="f"><label>Copia sulle prossime</label><select id="cwN" style="width:100%;background:var(--s2);border:1.5px solid var(--line);border-radius:12px;color:var(--tx);padding:11px;font:inherit;font-size:.93rem"><option value="1">1 settimana</option><option value="2">2 settimane</option><option value="3">3 settimane</option><option value="4">4 settimane</option></select></div><button class="btn" onclick="cwDo()">Copia</button></div>`;
+  document.body.appendChild(o);
+}
+function cwDo() {
+  const d = parse($('cwD').value), n = +$('cwN').value, ws = addD(d, -((d.getDay() + 6) % 7)), T = ['work', 'libero', 'extra', 'perm'], src = [];
+  for (let q = 0; q < 7; q++) { const e = S.ex[ymd(addD(ws, q))]; if (e && T.includes(e.t)) src.push([q, e]); }
+  if (!src.length) { toast('Nella settimana scelta non ci sono modifiche da copiare.'); return; }
+  if (!confirm(`Copio ${src.length} ${src.length === 1 ? 'giorno' : 'giorni'} sulle prossime ${n} settimane?`)) return;
+  let c = 0; for (let w = 1; w <= n; w++) src.forEach(([q, e]) => { const k = ymd(addD(ws, 7 * w + q)), cur = S.ex[k]; if (cur && !T.includes(cur.t)) return; const x = { ...e }; delete x.sw; S.ex[k] = x; c++; });
+  $('ov-cw').remove(); save(); toast(`Copiati ${c} giorni.`);
+}
+/* timbratura */
+const clkAll = () => S.cfg.clk || [];
+const clkDur = (e) => { if (!e.b) return 0; const a = tmin(e.a); let b = tmin(e.b); if (b <= a) b += 1440; return b - a; };
+const clkOpen = () => clkAll().find((e) => !e.b);
+const nowHM = () => { const t = new Date(); return hhmm(t.getHours() * 60 + t.getMinutes()); };
+function fmtH(h) { const m = Math.round(Math.abs(h) * 60); return (m && h < 0 ? '−' : m ? '+' : '') + (m ? `${Math.floor(m / 60)} h ${p2(m % 60)} min` : '0'); }
+function clkIn() { if (clkOpen()) { toast('Hai già un ingresso aperto.'); return; } const t = nowHM(); S.cfg.clk = clkAll().concat({ d: ymd(new Date()), a: t }); save(); toast('Ingresso registrato alle ' + t); }
+function clkOut() { const o = clkOpen(); if (!o) { toast('Non c\'è un ingresso aperto.'); return; } o.b = nowHM(); save(); toast('Uscita registrata alle ' + o.b); }
+function clkAdd() { const d = $('ckD').value, a = $('ckA').value, b = $('ckB').value; if (!d || !a || !b) { toast('Scegli giorno, ingresso e uscita.'); return; } S.cfg.clk = clkAll().concat({ d, a, b }); save(); }
+function clkDel(i) { if (!confirm('Eliminare questa registrazione?')) return; S.cfg.clk.splice(i, 1); save(); }
+function clkHtml() {
+  const L = clkAll(), t = todayD(), pre = `${t.getFullYear()}-${p2(t.getMonth() + 1)}-`, o = clkOpen(), days = {}, hr = hourly();
+  L.forEach((e) => { if (e.d.startsWith(pre)) days[e.d] = (days[e.d] || 0) + clkDur(e); });
+  let tp = 0, ta = 0;
+  const rows = Object.keys(days).sort().map((k) => { const d = parse(k), i = info(d), pl = i.w ? i.h : 0, ac = days[k] / 60, df = ac - pl; tp += pl; ta += ac; return `<div class="br"><div><b>${fshort(d)}</b><span>Previste ${fh(pl)} h · fatte ${fh(ac)} h</span></div><b style="color:var(--${df > 0.1 ? 'warn' : df < -0.1 ? 'dim' : 'ac2'})">${fmtH(df)}</b></div>`; }).join('');
+  const tot = ta - tp, last = L.map((e, i) => ({ e, i })).slice(-6).reverse();
+  return `<div class="card"><h2>Timbratura</h2><p class="hint" style="margin:0 0 8px">Registra quando entri e quando esci: confronto le ore fatte con quelle previste, così vedi i minuti in più (o in meno) del mese.</p>${o ? `<p class="sub" style="margin:0 0 8px">Sei dentro dalle <b>${o.a}</b> (${fdate(parse(o.d))}).</p><button class="btn" onclick="clkOut()">Sono uscito</button>` : '<button class="btn" onclick="clkIn()">Sono entrato</button>'}${rows ? `<h3 style="margin-top:14px">Questo mese</h3>${rows}<div class="rows" style="margin-top:6px"><div><span>Previste</span><b>${fh(tp)} h</b></div><div><span>Fatte</span><b>${fh(ta)} h</b></div><div><span><b>Differenza</b></span><b>${fmtH(tot)}${hr && Math.abs(tot) > 0.05 ? ' (≈ ' + eur(tot * hr) + ')' : ''}</b></div></div><p class="hint">Un valore positivo sono ore o minuti in più: controllali in busta paga.</p>` : '<p class="sub" style="margin-top:10px">Nessuna registrazione questo mese.</p>'}<h3 style="margin-top:14px">Ultime registrazioni</h3>${last.map(({ e, i }) => `<div class="br"><div><b>${fshort(parse(e.d))}</b><span>${e.a}–${e.b || 'in corso'}</span></div><button class="btn sm sec" onclick="clkDel(${i})" aria-label="Elimina">✕</button></div>`).join('') || '<p class="sub">Niente ancora.</p>'}<h3 style="margin-top:14px">Aggiungi a mano</h3><div class="f"><label>Giorno</label><input type="date" id="ckD" value="${ymd(t)}"></div><div class="row2"><div class="f"><label>Entrata</label><input type="time" id="ckA"></div><div class="f"><label>Uscita</label><input type="time" id="ckB"></div></div><button class="btn sec" onclick="clkAdd()">Aggiungi</button></div>`;
+}
+PROFEAT.splice(10, 0, ['cus', 'Turni personalizzati', 'Spezzato, chiusura, reperibilità: crea i tuoi turni con orari e icona', () => customHtml()], ['clk', 'Timbratura', 'Registra entrata e uscita e confronta con le ore previste', () => clkHtml()]);
+shSync();
 /* ---------- account e sincronizzazione (Firebase) ---------- */
 const FB = { apiKey: "AIzaSyBf9_RgZ7UGtlqu_ySIsLQQ4qk9ymJr6WI", authDomain: "turno-6b6fb.firebaseapp.com", projectId: "turno-6b6fb", storageBucket: "turno-6b6fb.firebasestorage.app", messagingSenderId: "5394387407", appId: "1:5394387407:web:1f4691b23b193fbdb882ba" };
 let cloudUser = null, cloudDb = null, pushT = null, cloudReady = false;
